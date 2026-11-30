@@ -206,6 +206,7 @@ function Caisse() {
   const [remPhone, setRemPhone] = useState("");
   const [remAmount, setRemAmount] = useState("");
   const [remNote, setRemNote] = useState("");
+  const [remFilter, setRemFilter] = useState<"all" | "today">("all");
   const [remDate, setRemDate] = useState(today());
   const [remTimes, setRemTimes] = useState(1);
   const [remLang, setRemLang] = useState<"fr" | "pt">("fr");
@@ -616,8 +617,14 @@ function Caisse() {
         )}
         <Input className="mt-3" placeholder={t("cash.reminderNote")} value={remNote} onChange={(e) => setRemNote(e.target.value)} maxLength={300} />
         {reminders.length > 0 && (
+          <div className="mt-3 flex gap-2">
+            <Button type="button" size="sm" variant={remFilter === "all" ? "default" : "outline"} onClick={() => setRemFilter("all")}>{t("cash.remFilterAll")}</Button>
+            <Button type="button" size="sm" variant={remFilter === "today" ? "default" : "outline"} onClick={() => setRemFilter("today")}>{t("cash.remFilterToday")}</Button>
+          </div>
+        )}
+        {reminders.length > 0 && (
           <ul className="mt-3 divide-y divide-border">
-            {reminders.map((r) => (
+            {(remFilter === "today" ? reminders.filter((r) => r.dueDate === new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date())) : reminders).map((r) => (
               <li key={r.id} className={`flex flex-wrap items-center justify-between gap-3 py-2 text-sm ${r.failed ? "rounded-lg border border-destructive bg-destructive/15 px-2" : ""}`}>
                 <div className="min-w-0">
                   <p className="truncate font-medium">

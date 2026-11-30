@@ -312,6 +312,8 @@ export const DEFAULTS_PT: Record<string, string> = {
   "cash.reminderName": "Nome do cliente",
   "cash.reminderPhone": "Telefone WhatsApp (ex.: 33612345678)",
   "cash.reminderNote": "Detalhe (opcional)",
+  "cash.remFilterAll": "Tudo",
+  "cash.remFilterToday": "Hoje",
   "cash.reminderDate": "Data do pagamento",
   "cash.reminderTimes": "vezes",
   "cash.reminderAdd": "Adicionar o lembrete",
