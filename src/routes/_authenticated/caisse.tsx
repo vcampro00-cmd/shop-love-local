@@ -177,6 +177,7 @@ function Caisse() {
   const chargeNowFn = useServerFn(chargeSecondPaymentNow);
   const chargeReminderFn = useServerFn(chargeReminderNow);
   const markPaidFn = useServerFn(markReminderPaid);
+  const [paidArmed, setPaidArmed] = useState<string | null>(null);
   const toCardFn = useServerFn(cashReminderToCard);
   const [chargingId, setChargingId] = useState<string | null>(null);
   async function chargeNow(id: string, fromOrder = true) {
@@ -382,7 +383,9 @@ function Caisse() {
   }
 
   async function markPaid(id: string) {
-    if (!confirm(t("cash.reminderPaidConfirm"))) return;
+    // Confirmation dans la page (2e clic) : les fenêtres confirm() sont bloquées sur certains téléphones.
+    if (paidArmed !== id) { setPaidArmed(id); toast(t("cash.reminderPaidConfirm")); return; }
+    setPaidArmed(null);
     try {
       const res = await markPaidFn({ data: { id } });
       toast.success(t("cash.reminderPaidDone"));
@@ -646,7 +649,7 @@ function Caisse() {
                 {!r.fromOrder && (
                 <div className="flex max-w-full flex-wrap items-center gap-2">
                   {r.cash && !r.paid && (
-                    <Button type="button" size="sm" className="bg-success text-background hover:bg-success/85" onClick={() => markPaid(r.id)}>{t("cash.reminderPaidCash")}</Button>
+                    <Button type="button" size="sm" className="bg-success text-background hover:bg-success/85" onClick={() => markPaid(r.id)}>{paidArmed === r.id ? `${t("cash.reminderPaidCash")} ✓ ?` : t("cash.reminderPaidCash")}</Button>
                   )}
                   {r.cash && !r.paid && (
                     <Button type="button" size="sm" variant="outline" onClick={() => cashToCard(r)}>{t("cash.reminderToCard")}</Button>
