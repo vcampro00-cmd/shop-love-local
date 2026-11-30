@@ -8,7 +8,7 @@ import { useText } from "@/lib/content";
 import { useX } from "@/lib/lang";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/_authenticated/paiement/$id")({
+export const Route = createFileRoute("/paiement/$id")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
@@ -48,7 +48,7 @@ function PayOrder() {
       {error ? (
         <div className="rounded-2xl border bg-card p-6 text-center">
           <p className="text-muted-foreground">{error}</p>
-          <Button asChild className="mt-4 bg-brand"><Link to="/pedido/$id" params={{ id }}>{t("account.viewOrder")}</Link></Button>
+          <Button asChild className="mt-4 bg-brand"><Link to="/">{x("Retour à l'accueil", "Voltar ao início")}</Link></Button>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl bg-card">

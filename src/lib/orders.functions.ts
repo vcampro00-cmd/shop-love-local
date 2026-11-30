@@ -97,7 +97,6 @@ function isSplitCode(code: string): boolean {
 }
 
 export const checkSplitCode = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ code: z.string().max(30) }).parse(input))
   .handler(async ({ data }) => ({ valid: isSplitCode(data.code) }));
 
@@ -127,10 +126,10 @@ const orderPayload = z
   });
 
 /** Enregistre une commande. Les prix sont relus et recalculés ici, pas dans le navigateur. */
+// Sans compte : le client donne seulement son nom, son WhatsApp et, pour la livraison, son adresse.
 export const createOrder = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => orderPayload.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     // Prix, disponibilité et règle « une seule fois » relus dans le catalogue du propriétaire.
     const { readCatalog } = await import("./catalog.server");
     const catalog = new Map((await readCatalog()).filter((p) => p.active).map((p) => [p.id, p]));
@@ -162,12 +161,13 @@ export const createOrder = createServerFn({ method: "POST" })
     crypto.getRandomValues(bytes);
     const ref = makeOrderRef(Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""));
 
-    const { data: order, error } = await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order, error } = await supabaseAdmin
       .from("orders")
       .insert({
         ref,
-        customer_id: context.userId,
-        customer_email: emailOf(context.claims),
+        customer_id: null,
+        customer_email: "",
         name: data.name,
         phone: data.phone,
         address: data.address,
@@ -293,7 +293,8 @@ async function emailCancelReceipt(row: { id: string; ref: string; name: string; 
   if (!row.customer_email) return false;
   try {
     const { sendTemplateEmail } = await import("./email-templates/send-email");
-    const r = await sendTemplateEmail("order-update", row.customer_email, {
+    if (!row.customer_email) return { ok: true, emailed: false };
+      const r = await sendTemplateEmail("order-update", row.customer_email, {
       idempotencyKey: key,
       templateData: { kind: "secondCancelled", ref: row.ref, name: row.name, receiptUrl: `https://vcampro.shop/annulation/${row.cancel_token}` },
     });
@@ -389,6 +390,7 @@ export const orderAction = createServerFn({ method: "POST" })
     const kind = data.action === "accept" ? "accepted" : data.action === "refuse" ? "refused" : "ready";
     try {
       const { sendTemplateEmail } = await import("./email-templates/send-email");
+      if (!row.customer_email) return { ok: true, emailed: false };
       const r = await sendTemplateEmail("order-update", row.customer_email, {
         idempotencyKey: `order-update-${kind}-${row.id}-${Date.now()}`,
         templateData: { kind, ref: row.ref, name: row.name, message: data.message ?? "" },
@@ -404,13 +406,14 @@ const envSchema = z.enum(["sandbox", "live"]);
 
 /** Ouvre le paiement par carte d'une commande du client (montant relu en base). */
 export const startPayment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
     z.object({ id: z.string().uuid(), environment: envSchema, origin: z.string().url() }).parse(input),
   )
-  .handler(async ({ data, context }): Promise<{ clientSecret: string } | { error: string }> => {
-    const { data: row } = await context.supabase.from("orders").select("*").eq("id", data.id).maybeSingle();
-    if (!row || row.customer_id !== context.userId) return { error: "Commande introuvable." };
+  .handler(async ({ data }): Promise<{ clientSecret: string } | { error: string }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // L'identifiant de commande (aléatoire) sert de clé : la commande n'est payable qu'en attente.
+    const { data: row } = await supabaseAdmin.from("orders").select("*").eq("id", data.id).maybeSingle();
+    if (!row) return { error: "Commande introuvable." };
     if (row.payment_status !== "en_attente") return { error: "Cette commande est déjà payée." };
     const order = toOrder(row);
     if (order.payment_method === "especes") return { error: "Cette commande se paie en espèces au retrait." };
@@ -418,11 +421,9 @@ export const startPayment = createServerFn({ method: "POST" })
     const origin = new URL(data.origin).origin;
     try {
       const stripe = createStripeClient(data.environment);
-      const email = emailOf(context.claims);
-      const found = await stripe.customers.search({ query: `metadata['userId']:'${context.userId}'`, limit: 1 });
       const customerId =
-        found.data[0]?.id ??
-        (await stripe.customers.create({ ...(email ? { email } : {}), metadata: { userId: context.userId } })).id;
+        row.stripe_customer_id ??
+        (await stripe.customers.create({ name: order.name, phone: order.phone, metadata: { orderId: order.id } })).id;
       const split = order.payment_plan === "split";
       const label = split ? `Commande ${order.ref} — 1er paiement sur 2` : `Commande ${order.ref}`;
       const session = await stripe.checkout.sessions.create({
@@ -445,8 +446,8 @@ export const startPayment = createServerFn({ method: "POST" })
           metadata: { orderId: order.id },
           ...(split && { setup_future_usage: "off_session" as const }),
         },
-        metadata: { orderId: order.id, userId: context.userId, plan: order.payment_plan },
-        return_url: `${origin}/pedido/${order.id}?session_id={CHECKOUT_SESSION_ID}`,
+        metadata: { orderId: order.id, plan: order.payment_plan },
+        return_url: `${origin}/paiement-recu?paiement=ok&commande=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
       });
       return { clientSecret: session.client_secret ?? "" };
     } catch (e) {
@@ -456,12 +457,12 @@ export const startPayment = createServerFn({ method: "POST" })
 
 /** Au retour du paiement : enregistre le paiement si le webhook n'est pas encore passé. */
 export const confirmPayment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
     z.object({ id: z.string().uuid(), sessionId: z.string().regex(/^cs_[A-Za-z0-9_]+$/), environment: envSchema }).parse(input),
   )
-  .handler(async ({ data, context }) => {
-    const { data: row } = await context.supabase.from("orders").select("id").eq("id", data.id).maybeSingle();
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin.from("orders").select("id").eq("id", data.id).maybeSingle();
     if (!row) return { ok: false };
     try {
       const { applyPaidSession } = await import("./payments.server");

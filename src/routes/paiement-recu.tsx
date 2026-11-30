@@ -1,11 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect } from "react";
 import { useX } from "@/lib/lang";
+import { confirmPayment } from "@/lib/orders.functions";
+import { getStripeEnvironment } from "@/lib/stripe";
 
 // Page où Stripe renvoie le client après avoir payé un rappel via le lien /pagar.
 export const Route = createFileRoute("/paiement-recu")({
   staticData: { sitemap: false },
-  validateSearch: (search: Record<string, unknown>): { paiement?: string | undefined } => ({
+  validateSearch: (search: Record<string, unknown>): { paiement?: string | undefined; commande?: string | undefined; session_id?: string | undefined } => ({
     paiement: search["paiement"] === "annule" ? "annule" : search["paiement"] === "ok" ? "ok" : undefined,
+    commande: typeof search["commande"] === "string" ? search["commande"] : undefined,
+    session_id: typeof search["session_id"] === "string" ? search["session_id"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -21,8 +27,14 @@ export const Route = createFileRoute("/paiement-recu")({
 });
 
 function PaiementRecu() {
-  const { paiement } = Route.useSearch();
+  const { paiement, commande, session_id } = Route.useSearch();
   const x = useX();
+  const confirm = useServerFn(confirmPayment);
+  // Retour d'une commande du site : enregistre le paiement si le webhook n'est pas encore passé.
+  useEffect(() => {
+    if (paiement === "ok" && commande && session_id)
+      confirm({ data: { id: commande, sessionId: session_id, environment: getStripeEnvironment() } }).catch(() => {});
+  }, [paiement, commande, session_id, confirm]);
   const annule = paiement !== "ok";
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center px-4 py-20 text-center">

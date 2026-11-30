@@ -7,6 +7,8 @@ export type CartLine = { id: string; qty: number };
 type Ctx = {
   lines: CartLine[];
   add: (id: string) => void;
+  only: (id: string) => void;
+  ready: boolean;
   setQty: (id: string, qty: number) => void;
   clear: () => void;
   count: number;
@@ -52,6 +54,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       value={{
         lines,
         add,
+        only: (id: string) => setLines([{ id, qty: 1 }]),
+        ready,
         setQty,
         clear: () => setLines([]),
         count: lines.reduce((s, l) => s + l.qty, 0),

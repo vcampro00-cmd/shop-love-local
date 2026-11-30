@@ -23,10 +23,11 @@ import { Route as AuthenticatedCaisseRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedMesCommandesRouteImport } from './routes/_authenticated/mes-commandes'
 import { Route as AuthenticatedStockRouteImport } from './routes/_authenticated/stock'
 import { Route as AnnulationTokenRouteImport } from './routes/annulation.$token'
+import { Route as ComprarIdRouteImport } from './routes/comprar.$id'
 import { Route as GarantieTokenRouteImport } from './routes/garantie.$token'
 import { Route as PagarIdRouteImport } from './routes/pagar.$id'
+import { Route as PaiementIdRouteImport } from './routes/paiement.$id'
 import { Route as VideoSplatRouteImport } from './routes/video.$'
-import { Route as AuthenticatedPaiementIdRouteImport } from './routes/_authenticated/paiement.$id'
 import { Route as AuthenticatedPedidoIdRouteImport } from './routes/_authenticated/pedido.$id'
 import { Route as ApiPublicCronSecondPaymentsRouteImport } from './routes/api/public/cron/second-payments'
 import { Route as ApiPublicCronWhatsappRemindersRouteImport } from './routes/api/public/cron/whatsapp-reminders'
@@ -104,6 +105,11 @@ const AnnulationTokenRoute = AnnulationTokenRouteImport.update({
   path: '/annulation/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComprarIdRoute = ComprarIdRouteImport.update({
+  id: '/comprar/$id',
+  path: '/comprar/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GarantieTokenRoute = GarantieTokenRouteImport.update({
   id: '/garantie/$token',
   path: '/garantie/$token',
@@ -114,15 +120,15 @@ const PagarIdRoute = PagarIdRouteImport.update({
   path: '/pagar/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PaiementIdRoute = PaiementIdRouteImport.update({
+  id: '/paiement/$id',
+  path: '/paiement/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VideoSplatRoute = VideoSplatRouteImport.update({
   id: '/video/$',
   path: '/video/$',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedPaiementIdRoute = AuthenticatedPaiementIdRouteImport.update({
-  id: '/paiement/$id',
-  path: '/paiement/$id',
-  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPedidoIdRoute = AuthenticatedPedidoIdRouteImport.update({
   id: '/pedido/$id',
@@ -174,10 +180,11 @@ export interface FileRoutesByFullPath {
   '/mes-commandes': typeof AuthenticatedMesCommandesRoute
   '/stock': typeof AuthenticatedStockRoute
   '/annulation/$token': typeof AnnulationTokenRoute
+  '/comprar/$id': typeof ComprarIdRoute
   '/garantie/$token': typeof GarantieTokenRoute
   '/pagar/$id': typeof PagarIdRoute
+  '/paiement/$id': typeof PaiementIdRoute
   '/video/$': typeof VideoSplatRoute
-  '/paiement/$id': typeof AuthenticatedPaiementIdRoute
   '/pedido/$id': typeof AuthenticatedPedidoIdRoute
   '/api/public/cron/second-payments': typeof ApiPublicCronSecondPaymentsRoute
   '/api/public/cron/whatsapp-reminders': typeof ApiPublicCronWhatsappRemindersRoute
@@ -199,10 +206,11 @@ export interface FileRoutesByTo {
   '/mes-commandes': typeof AuthenticatedMesCommandesRoute
   '/stock': typeof AuthenticatedStockRoute
   '/annulation/$token': typeof AnnulationTokenRoute
+  '/comprar/$id': typeof ComprarIdRoute
   '/garantie/$token': typeof GarantieTokenRoute
   '/pagar/$id': typeof PagarIdRoute
+  '/paiement/$id': typeof PaiementIdRoute
   '/video/$': typeof VideoSplatRoute
-  '/paiement/$id': typeof AuthenticatedPaiementIdRoute
   '/pedido/$id': typeof AuthenticatedPedidoIdRoute
   '/api/public/cron/second-payments': typeof ApiPublicCronSecondPaymentsRoute
   '/api/public/cron/whatsapp-reminders': typeof ApiPublicCronWhatsappRemindersRoute
@@ -226,10 +234,11 @@ export interface FileRoutesById {
   '/_authenticated/mes-commandes': typeof AuthenticatedMesCommandesRoute
   '/_authenticated/stock': typeof AuthenticatedStockRoute
   '/annulation/$token': typeof AnnulationTokenRoute
+  '/comprar/$id': typeof ComprarIdRoute
   '/garantie/$token': typeof GarantieTokenRoute
   '/pagar/$id': typeof PagarIdRoute
+  '/paiement/$id': typeof PaiementIdRoute
   '/video/$': typeof VideoSplatRoute
-  '/_authenticated/paiement/$id': typeof AuthenticatedPaiementIdRoute
   '/_authenticated/pedido/$id': typeof AuthenticatedPedidoIdRoute
   '/api/public/cron/second-payments': typeof ApiPublicCronSecondPaymentsRoute
   '/api/public/cron/whatsapp-reminders': typeof ApiPublicCronWhatsappRemindersRoute
@@ -253,10 +262,11 @@ export interface FileRouteTypes {
     | '/mes-commandes'
     | '/stock'
     | '/annulation/$token'
+    | '/comprar/$id'
     | '/garantie/$token'
     | '/pagar/$id'
-    | '/video/$'
     | '/paiement/$id'
+    | '/video/$'
     | '/pedido/$id'
     | '/api/public/cron/second-payments'
     | '/api/public/cron/whatsapp-reminders'
@@ -278,10 +288,11 @@ export interface FileRouteTypes {
     | '/mes-commandes'
     | '/stock'
     | '/annulation/$token'
+    | '/comprar/$id'
     | '/garantie/$token'
     | '/pagar/$id'
-    | '/video/$'
     | '/paiement/$id'
+    | '/video/$'
     | '/pedido/$id'
     | '/api/public/cron/second-payments'
     | '/api/public/cron/whatsapp-reminders'
@@ -304,10 +315,11 @@ export interface FileRouteTypes {
     | '/_authenticated/mes-commandes'
     | '/_authenticated/stock'
     | '/annulation/$token'
+    | '/comprar/$id'
     | '/garantie/$token'
     | '/pagar/$id'
+    | '/paiement/$id'
     | '/video/$'
-    | '/_authenticated/paiement/$id'
     | '/_authenticated/pedido/$id'
     | '/api/public/cron/second-payments'
     | '/api/public/cron/whatsapp-reminders'
@@ -327,8 +339,10 @@ export interface RootRouteChildren {
   ReinitialiserMotDePasseRoute: typeof ReinitialiserMotDePasseRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AnnulationTokenRoute: typeof AnnulationTokenRoute
+  ComprarIdRoute: typeof ComprarIdRoute
   GarantieTokenRoute: typeof GarantieTokenRoute
   PagarIdRoute: typeof PagarIdRoute
+  PaiementIdRoute: typeof PaiementIdRoute
   VideoSplatRoute: typeof VideoSplatRoute
   ApiPublicCronSecondPaymentsRoute: typeof ApiPublicCronSecondPaymentsRoute
   ApiPublicCronWhatsappRemindersRoute: typeof ApiPublicCronWhatsappRemindersRoute
@@ -437,6 +451,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnnulationTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/comprar/$id': {
+      id: '/comprar/$id'
+      path: '/comprar/$id'
+      fullPath: '/comprar/$id'
+      preLoaderRoute: typeof ComprarIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/garantie/$token': {
       id: '/garantie/$token'
       path: '/garantie/$token'
@@ -451,19 +472,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PagarIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/paiement/$id': {
+      id: '/paiement/$id'
+      path: '/paiement/$id'
+      fullPath: '/paiement/$id'
+      preLoaderRoute: typeof PaiementIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/video/$': {
       id: '/video/$'
       path: '/video/$'
       fullPath: '/video/$'
       preLoaderRoute: typeof VideoSplatRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/paiement/$id': {
-      id: '/_authenticated/paiement/$id'
-      path: '/paiement/$id'
-      fullPath: '/paiement/$id'
-      preLoaderRoute: typeof AuthenticatedPaiementIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/pedido/$id': {
       id: '/_authenticated/pedido/$id'
@@ -515,7 +536,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCaisseRoute: typeof AuthenticatedCaisseRoute
   AuthenticatedMesCommandesRoute: typeof AuthenticatedMesCommandesRoute
   AuthenticatedStockRoute: typeof AuthenticatedStockRoute
-  AuthenticatedPaiementIdRoute: typeof AuthenticatedPaiementIdRoute
   AuthenticatedPedidoIdRoute: typeof AuthenticatedPedidoIdRoute
 }
 
@@ -524,7 +544,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCaisseRoute: AuthenticatedCaisseRoute,
   AuthenticatedMesCommandesRoute: AuthenticatedMesCommandesRoute,
   AuthenticatedStockRoute: AuthenticatedStockRoute,
-  AuthenticatedPaiementIdRoute: AuthenticatedPaiementIdRoute,
   AuthenticatedPedidoIdRoute: AuthenticatedPedidoIdRoute,
 }
 
@@ -542,8 +561,10 @@ const rootRouteChildren: RootRouteChildren = {
   ReinitialiserMotDePasseRoute: ReinitialiserMotDePasseRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AnnulationTokenRoute: AnnulationTokenRoute,
+  ComprarIdRoute: ComprarIdRoute,
   GarantieTokenRoute: GarantieTokenRoute,
   PagarIdRoute: PagarIdRoute,
+  PaiementIdRoute: PaiementIdRoute,
   VideoSplatRoute: VideoSplatRoute,
   ApiPublicCronSecondPaymentsRoute: ApiPublicCronSecondPaymentsRoute,
   ApiPublicCronWhatsappRemindersRoute: ApiPublicCronWhatsappRemindersRoute,

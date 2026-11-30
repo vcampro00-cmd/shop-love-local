@@ -140,7 +140,7 @@ export type Database = {
           cancel_token: string
           created_at: string
           customer_email: string
-          customer_id: string
+          customer_id: string | null
           delivery_fee: number
           delivery_method: string
           discount: number
@@ -174,7 +174,7 @@ export type Database = {
           cancel_token?: string
           created_at?: string
           customer_email: string
-          customer_id: string
+          customer_id?: string | null
           delivery_fee: number
           delivery_method?: string
           discount?: number
@@ -208,7 +208,7 @@ export type Database = {
           cancel_token?: string
           created_at?: string
           customer_email?: string
-          customer_id?: string
+          customer_id?: string | null
           delivery_fee?: number
           delivery_method?: string
           discount?: number

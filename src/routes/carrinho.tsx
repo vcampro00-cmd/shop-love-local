@@ -10,7 +10,6 @@ import { useCatalog } from "@/lib/catalog";
 import { useText, numFromText } from "@/lib/content";
 import { useX } from "@/lib/lang";
 import { canPayInTwoTimes, splitPayment, type PaymentPlan, type DeliveryMethod } from "@/lib/pricing";
-import { useAccount, rememberIntendedPath } from "@/lib/auth";
 import { createOrder, checkSplitCode } from "@/lib/orders.functions";
 import { checkPromo } from "@/lib/inventory.functions";
 import { Button } from "@/components/ui/button";
@@ -39,7 +38,6 @@ function Cart() {
   const t = useText();
   const x = useX();
   const catalog = useCatalog();
-  const { user, loading } = useAccount();
   const placeOrder = useServerFn(createOrder);
   const [form, setForm] = useState({ name: "", phone: "", address: "", cep: "" });
   const [busy, setBusy] = useState(false);
@@ -91,11 +89,6 @@ function Cart() {
 
   async function pay(e: React.FormEvent) {
     e.preventDefault();
-    if (!user) {
-      rememberIntendedPath("/carrinho");
-      navigate({ to: "/auth" });
-      return;
-    }
     if (!isCompletePhone(pc, phoneDigits)) {
       toast.error(x("Téléphone invalide", "Telefone inválido"));
       return;
@@ -125,7 +118,7 @@ function Cart() {
       clear();
       if (cash) {
         toast.success(t("pay.cashPlaced"));
-        navigate({ to: "/pedido/$id", params: { id: order.id } });
+        navigate({ to: "/" });
       } else navigate({ to: "/paiement/$id", params: { id: order.id } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : x("Commande impossible. Réessayez.", "Não foi possível pedir. Tente novamente."));
@@ -164,21 +157,7 @@ function Cart() {
           </div>
         </section>
 
-        {!loading && !user && (
-          <section className="rounded-2xl border bg-card p-6 text-center">
-            <h2 className="text-xl font-bold">{t("auth.needAccountTitle")}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{t("auth.needAccountText")}</p>
-            <Button
-              size="lg"
-              className="mt-5 bg-brand shadow-glow"
-              onClick={() => { rememberIntendedPath("/carrinho"); navigate({ to: "/auth" }); }}
-            >
-              {t("auth.needAccountCta")}
-            </Button>
-          </section>
-        )}
-
-        {!loading && user && (
+        {(
           <section className="grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-2">
             <h2 className="text-xl font-bold sm:col-span-2">{t("delivery.methodTitle")}</h2>
             <div className="grid gap-2 text-sm sm:col-span-2">
@@ -240,7 +219,7 @@ function Cart() {
           <div className="flex justify-between border-t pt-3 text-lg font-bold"><span>{t("cart.total")}</span><span>{brl(total)}</span></div>
         </div>
 
-        {user && (
+        {(
           <div className="mt-5 flex gap-2">
             <Input placeholder={t("cart.promoLabel")} value={promoInput} onChange={(e) => setPromoInput(e.target.value)} maxLength={30} />
             <Button
@@ -260,7 +239,7 @@ function Cart() {
           </div>
         )}
 
-        {user && (
+        {(
           <fieldset className="mt-5 space-y-2 text-sm">
             <legend className="mb-2 font-bold">{t("pay.choose")}</legend>
             {!splitCode && (
@@ -304,19 +283,7 @@ function Cart() {
           </fieldset>
         )}
 
-        {loading ? (
-          <Button size="lg" disabled className="mt-6 w-full bg-brand">{t("cart.pay")}</Button>
-        ) : user ? (
-          <Button type="submit" size="lg" disabled={busy} className="mt-6 w-full bg-brand shadow-glow">{cash ? `${t("pay.cashOrder")} — ${brl(total)}` : `${t("cart.pay")} ${brl(effectivePlan === "full" ? total : parts.now)}`}</Button>
-        ) : (
-          <Button
-            size="lg"
-            className="mt-6 w-full bg-brand shadow-glow"
-            onClick={() => { rememberIntendedPath("/carrinho"); navigate({ to: "/auth" }); }}
-          >
-            {t("auth.needAccountCta")}
-          </Button>
-        )}
+        <Button type="submit" size="lg" disabled={busy} className="mt-6 w-full bg-brand shadow-glow">{cash ? `${t("pay.cashOrder")} — ${brl(total)}` : `${t("cart.pay")} ${brl(effectivePlan === "full" ? total : parts.now)}`}</Button>
         <p className="mt-3 text-center text-xs text-muted-foreground">{t("cart.demoNote")}</p>
       </aside>
     </form>

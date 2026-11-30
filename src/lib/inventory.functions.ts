@@ -84,7 +84,6 @@ export async function promoAmount(code: string): Promise<number> {
 
 /** Vérifie un code promo saisi dans le panier. */
 export const checkPromo = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ code: z.string().max(30) }).parse(i))
   .handler(async ({ data }) => {
     const info = await promoInfo(data.code);

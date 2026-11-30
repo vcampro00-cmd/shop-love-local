@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Link2, Pencil, Plus, Trash2 } from "lucide-react";
 import { removeProduct, saveProduct } from "@/lib/catalog.functions";
 import { useCatalog, shrinkImage, type ShopProduct } from "@/lib/catalog";
 import { useText } from "@/lib/content";
@@ -101,6 +101,19 @@ export function CatalogManager() {
               </div>
             </div>
             <div className="flex gap-2">
+              <Button
+                size="icon"
+                variant="outline"
+                aria-label="Copier le lien de vente"
+                title="Copier le lien de vente"
+                onClick={async () => {
+                  const url = `${window.location.origin}/comprar/${p.id}`;
+                  try { await navigator.clipboard.writeText(url); toast.success(`Lien copié : ${url}`); }
+                  catch { window.prompt("Lien de vente", url); }
+                }}
+              >
+                <Link2 className="h-4 w-4" />
+              </Button>
               <Button size="icon" variant="outline" aria-label={t("catalog.edit")} onClick={() => edit(p)}><Pencil className="h-4 w-4" /></Button>
               <Button size="icon" variant="outline" aria-label={t("catalog.remove")} onClick={() => onRemove(p.id)}><Trash2 className="h-4 w-4" /></Button>
             </div>
