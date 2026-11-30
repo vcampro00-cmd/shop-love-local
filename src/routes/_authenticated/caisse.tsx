@@ -178,6 +178,7 @@ function Caisse() {
   const chargeReminderFn = useServerFn(chargeReminderNow);
   const markPaidFn = useServerFn(markReminderPaid);
   const [paidArmed, setPaidArmed] = useState<string | null>(null);
+  const [cardArmed, setCardArmed] = useState<string | null>(null);
   const toCardFn = useServerFn(cashReminderToCard);
   const [chargingId, setChargingId] = useState<string | null>(null);
   async function chargeNow(id: string, fromOrder = true) {
@@ -371,7 +372,8 @@ function Caisse() {
   }
 
   async function cashToCard(r: { id: string; name: string; phone: string; amount: number; dueDate: string | null; paymentLink: string | null }) {
-    if (!confirm(t("cash.reminderToCardConfirm"))) return;
+    if (cardArmed !== r.id) { setCardArmed(r.id); toast(t("cash.reminderToCardConfirm")); return; }
+    setCardArmed(null);
     const win = window.open("", "_blank");
     try {
       await toCardFn({ data: { id: r.id } });
@@ -652,7 +654,7 @@ function Caisse() {
                     <Button type="button" size="sm" className="bg-success text-background hover:bg-success/85" onClick={() => markPaid(r.id)}>{paidArmed === r.id ? `${t("cash.reminderPaidCash")} ✓ ?` : t("cash.reminderPaidCash")}</Button>
                   )}
                   {r.cash && !r.paid && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => cashToCard(r)}>{t("cash.reminderToCard")}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => cashToCard(r)}>{cardArmed === r.id ? `${t("cash.reminderToCard")} ✓ ?` : t("cash.reminderToCard")}</Button>
                   )}
                   {!r.failed && (
                     <Button type="button" size="sm" variant="destructive" onClick={() => cancelManual(r.id)}>ANNULER</Button>
