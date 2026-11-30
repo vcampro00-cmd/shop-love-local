@@ -25,3 +25,4 @@
 - Second-payment rescheduling uses the same authenticated owner action in orders and Caisse, returns failed balances to the scheduled state, and scopes Stripe idempotency to the saved due timestamp. Why: renegotiated payments must run on their new date without replaying the old failed attempt.
 - The 2-payment option in the cart opens only with the owner's secret code (SPLIT_PAYMENT_CODE), checked server-side in createOrder/checkSplitCode, and never for full-payment-only phones. Why: the owner decides case by case who may split.
 - Manual reminder instalment collection is owner-authorized in cash.functions.ts and shares the automatic Stripe routine in payments.server.ts; expose only a capability flag to the UI. Why: retries must use stored amounts/cards and paid reminders must not be charged again.
+- Cash reminder payment identifiers include the reminder UUID. Why: paid_session_id is unique, so a shared cash marker blocks subsequent payments.

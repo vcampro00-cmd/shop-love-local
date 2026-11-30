@@ -275,7 +275,7 @@ export const markReminderPaid = createServerFn({ method: "POST" })
     await assertAdmin(context);
     // Seuls les rappels en espèces peuvent être validés à la main ; un rappel carte passe par Stripe.
     const { data: updated, error } = await context.supabase.from("payment_reminders")
-      .update({ paid_at: new Date().toISOString(), paid_session_id: "cash-manual" })
+      .update({ paid_at: new Date().toISOString(), paid_session_id: `cash-manual-${data.id}` })
       .eq("id", data.id).eq("cash", true).is("paid_session_id", null).is("cancelled_at", null)
       .select("id");
     if (error || !updated?.length) throw new Error("Ce rappel ne peut pas être marqué payé.");
