@@ -232,6 +232,13 @@
       "when": 1796158063233,
       "tag": "0032_stock_readable_public",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796158626614,
+      "tag": "0033_stock_private_again",
+      "breakpoints": true
     }
   ]
 }

@@ -19,7 +19,7 @@ export async function readCatalog(): Promise<CatalogRow[]> {
   });
   const [cat, stock] = await Promise.all([
     sb.from("catalog_products").select("*").order("sort").order("created_at"),
-    sb.from("product_stock").select("product_id, quantity"),
+    (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("product_stock").select("product_id, quantity"),
   ]);
   if (cat.error) throw new Error(`Lecture du catalogue impossible : ${cat.error.message}`);
   if (stock.error) throw new Error(`Lecture du stock impossible : ${stock.error.message}`);
