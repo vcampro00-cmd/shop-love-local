@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { brl } from "@/lib/products";
-import tutorial from "@/assets/comment_acheter_complet.mp4.asset.json";
+import tutorial from "@/assets/comment_acheter_vert.mp4.asset.json";
 import { useCatalog } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { useText } from "@/lib/content";
