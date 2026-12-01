@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Plus, CreditCard, MousePointerClick, UserRound } from "lucide-react";
+import { Plus } from "lucide-react";
 import { brl } from "@/lib/products";
 import tutorial from "@/assets/comment_acheter_complet.mp4.asset.json";
 import { useCatalog } from "@/lib/catalog";
@@ -31,32 +31,11 @@ function Shop() {
   const lang = useLang();
   const { list: products } = useCatalog();
 
-  const steps = [
-    { i: MousePointerClick, t: t("home.step1Title"), d: t("home.step1Text") },
-    { i: UserRound, t: t("home.step2Title"), d: t("home.step2Text") },
-    { i: CreditCard, t: t("home.step3Title"), d: t("home.step3Text") },
-  ];
-
   return (
     <div>
-      <section className="mx-auto max-w-6xl px-4 pt-10">
-        <h1 className="mb-4 text-2xl font-bold">{t("home.howTitle")}</h1>
-        <ol className="grid gap-3 sm:grid-cols-3">
-          {steps.map(({ i: I, t: title, d }, n) => (
-            <li key={n} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border bg-card p-4">
-              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-primary-foreground shadow-glow">
-                <I className="h-5 w-5" />
-                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-background text-xs font-bold text-foreground">{n + 1}</span>
-              </span>
-              <div className="min-w-0"><p className="font-bold">{title}</p><p className="text-sm text-muted-foreground">{d}</p></div>
-            </li>
-          ))}
-        </ol>
-      </section>
-
       {/* Vidéo du propriétaire si envoyée dans /editar, sinon le tutoriel fait à partir des vraies pages du site. */}
       {(
-        <section className="mx-auto max-w-4xl px-4 pt-6">
+        <section className="mx-auto max-w-4xl px-4 pt-10">
           <video src={t("home.video") || tutorial.url} controls playsInline preload="metadata" className="aspect-video w-full rounded-3xl border bg-card shadow-glow" />
         </section>
       )}
