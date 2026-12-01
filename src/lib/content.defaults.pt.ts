@@ -16,6 +16,13 @@ export const DEFAULTS_PT: Record<string, string> = {
   "home.card2Text": "Recebida no seu endereço.",
   "home.card3Title": "Retirada no local",
   "home.card3Text": "Você retira seu pedido no local, sem custos.",
+  "home.howTitle": "Como comprar",
+  "home.step1Title": "Escolha",
+  "home.step1Text": "Toque em « Adicionar » no telefone desejado.",
+  "home.step2Title": "Seus dados",
+  "home.step2Text": "Nome, WhatsApp e endereço se for entrega.",
+  "home.step3Title": "Pague",
+  "home.step3Text": "Pagamento seguro no cartão, pronto!",
   "home.productsTitle": "Telefones",
   "home.planNote": "Assinatura do aplicativo: 20 € por semana",
 

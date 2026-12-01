@@ -1,7 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Plus, Truck, CreditCard, Store } from "lucide-react";
-import logo from "@/assets/vcampro-logo.png";
+import { Plus, CreditCard, MousePointerClick, UserRound } from "lucide-react";
 import { brl } from "@/lib/products";
 import { useCatalog } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
@@ -31,47 +30,36 @@ function Shop() {
   const lang = useLang();
   const { list: products } = useCatalog();
 
-  const cards = [
-    { i: CreditCard, t: t("home.card1Title"), d: t("home.card1Text") },
-    { i: Truck, t: t("home.card2Title"), d: t("home.card2Text") },
-    { i: Store, t: t("home.card3Title"), d: t("home.card3Text") },
+  const steps = [
+    { i: MousePointerClick, t: t("home.step1Title"), d: t("home.step1Text") },
+    { i: UserRound, t: t("home.step2Title"), d: t("home.step2Text") },
+    { i: CreditCard, t: t("home.step3Title"), d: t("home.step3Text") },
   ];
 
   return (
     <div>
-      <section className="relative overflow-hidden pb-[4cm]">
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-10 md:opacity-30">
-          <img src={logo} alt="Vcampro" className="translate-y-[2cm] max-h-[108%] w-auto max-w-[126%] object-contain md:max-w-[72%]" />
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-b from-background via-transparent to-background" />
-        <div className="relative mx-auto max-w-6xl px-4 py-24 sm:py-32">
-          <h1 className="max-w-xl text-4xl font-bold leading-tight sm:text-6xl">
-            {t("home.heroTitleA")} <span className="text-brand">{t("home.heroTitleB")}</span>
-          </h1>
-          <p className="mt-4 max-w-md text-muted-foreground">{t("home.heroSubtitle")}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg" className="bg-brand shadow-glow"><a href="#produtos">{t("home.ctaPrimary")}</a></Button>
-            <Button asChild size="lg" variant="outline"><Link to="/como-funciona">{t("home.ctaSecondary")}</Link></Button>
-          </div>
-        </div>
+      <section className="mx-auto max-w-6xl px-4 pt-10">
+        <h1 className="mb-4 text-2xl font-bold">{t("home.howTitle")}</h1>
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {steps.map(({ i: I, t: title, d }, n) => (
+            <li key={n} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border bg-card p-4">
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-primary-foreground shadow-glow">
+                <I className="h-5 w-5" />
+                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-background text-xs font-bold text-foreground">{n + 1}</span>
+              </span>
+              <div className="min-w-0"><p className="font-bold">{title}</p><p className="text-sm text-muted-foreground">{d}</p></div>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {t("home.video") && (
-        <section className="mx-auto -mt-[3cm] max-w-4xl px-4 relative">
+        <section className="mx-auto max-w-4xl px-4 pt-6">
           <video src={t("home.video")} controls playsInline preload="metadata" className="aspect-video w-full rounded-3xl border bg-card shadow-glow" />
         </section>
       )}
 
-      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-8 sm:grid-cols-3">
-        {cards.map(({ i: I, t: title, d }) => (
-          <div key={title} className="flex items-center gap-3 rounded-2xl border bg-card p-4">
-            <I className="h-5 w-5 text-accent" />
-            <div><p className="font-medium">{title}</p><p className="text-sm text-muted-foreground">{d}</p></div>
-          </div>
-        ))}
-      </section>
-
-      <section id="produtos" className="mx-auto max-w-6xl px-4 pb-20 pt-8">
+      <section id="produtos" className="mx-auto max-w-6xl px-4 pb-20 pt-10">
         <h2 className="mb-6 text-2xl font-bold">{t("home.productsTitle")}</h2>
         <div className="grid gap-5 sm:grid-cols-2">
           {products.map((p) => {
