@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { brl } from "@/lib/products";
 import tutorial from "@/assets/comment_acheter_kelvyn.mp4.asset.json";
+import tutorialPt from "@/assets/comment_acheter_pt.mp4.asset.json";
 import { useCatalog } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { useText } from "@/lib/content";
@@ -36,7 +37,7 @@ function Shop() {
       {/* Vidéo du propriétaire si envoyée dans /editar, sinon le tutoriel fait à partir des vraies pages du site. */}
       {(
         <section className="mx-auto max-w-4xl px-4 pt-10">
-          <video src={t("home.video") || tutorial.url} controls playsInline preload="metadata" className="aspect-video w-full rounded-3xl border bg-card shadow-glow" />
+          <video key={lang} src={lang === "pt" ? tutorialPt.url : t("home.video") || tutorial.url} controls playsInline preload="metadata" className="aspect-video w-full rounded-3xl border bg-card shadow-glow" />
         </section>
       )}
 
