@@ -6,6 +6,7 @@ import { brl } from "@/lib/products";
 import { useText } from "@/lib/content";
 import { useLang, dateLocale } from "@/lib/lang";
 import { Button } from "@/components/ui/button";
+import { AccountSettings } from "@/components/AccountSettings";
 
 const myOrdersQueryOptions = queryOptions({
   queryKey: ["my-orders"],
@@ -36,6 +37,8 @@ function MyOrders() {
 
   if (data.length === 0)
     return (
+      <>
+      <AccountSettings />
       <div className="mx-auto max-w-md px-4 py-24 text-center">
         <PackageOpen className="mx-auto h-12 w-12 text-muted-foreground" />
         <h1 className="mt-4 text-3xl font-bold">{t("account.ordersTitle")}</h1>
@@ -44,9 +47,12 @@ function MyOrders() {
           <Link to="/">{t("account.ordersCta")}</Link>
         </Button>
       </div>
+      </>
     );
 
   return (
+    <>
+    <AccountSettings />
     <div className="mx-auto max-w-3xl px-4 py-12">
       <h1 className="text-3xl font-bold">{t("account.ordersTitle")}</h1>
       <ul className="mt-6 space-y-4">
@@ -74,5 +80,6 @@ function MyOrders() {
         ))}
       </ul>
     </div>
+    </>
   );
 }
