@@ -29,7 +29,7 @@ function Shop() {
   const t = useText();
   const x = useX();
   const lang = useLang();
-  const { list: products } = useCatalog();
+  const { shopList: products } = useCatalog();
 
   return (
     <div>
@@ -69,6 +69,9 @@ function Shop() {
             );
           })}
         </div>
+        {products.length === 0 && (
+          <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">{t("home.soldOut")}</p>
+        )}
         <p className="mt-6 rounded-2xl border bg-secondary p-4 text-sm text-muted-foreground">{x("Remarque : ", "Observação: ")}{t("home.planNote")}.</p>
       </section>
     </div>

@@ -22,6 +22,8 @@ export function useCatalog() {
   const map = new Map(all.map((p) => [p.id, p]));
   return {
     list: all.filter((p) => p.active),
+    /** Téléphones réellement en vente : actifs ET au moins 1 en stock. */
+    shopList: all.filter((p) => p.active && p.stock > 0),
     get: (id: string) => map.get(id),
     priceOf: (id: string) => map.get(id)?.price ?? 0,
     fullOnlyIds: all.filter((p) => p.fullPaymentOnly).map((p) => p.id),

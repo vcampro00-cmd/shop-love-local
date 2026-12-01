@@ -225,6 +225,13 @@
       "when": 1796063580640,
       "tag": "0031_guest_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796158063233,
+      "tag": "0032_stock_readable_public",
+      "breakpoints": true
     }
   ]
 }

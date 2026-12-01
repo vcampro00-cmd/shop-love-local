@@ -25,6 +25,7 @@ export const DEFAULTS: Record<string, string> = {
   "home.step3Text": "Paiement sécurisé par carte, c'est fini !",
   "home.productsTitle": "Téléphones",
   "home.planNote": "Abonnement à l'application : 20 € par semaine",
+  "home.soldOut": "Aucun téléphone disponible pour le moment. Revenez bientôt !",
 
   // Fiche iPhone SE 2020
   "product.iphone-se-2020.name": "iPhone SE 2020",
@@ -387,6 +388,7 @@ export const EDITOR_GROUPS: EditorGroup[] = [
       text("home.step3Text", "Étape 3 — texte"),
       text("home.productsTitle", "Titre de la section des téléphones"),
       long("home.planNote", "Remarque sous les téléphones"),
+      long("home.soldOut", "Message quand aucun téléphone n'est en stock"),
     ],
   },
   {

@@ -25,6 +25,7 @@ export const DEFAULTS_PT: Record<string, string> = {
   "home.step3Text": "Pagamento seguro no cartão, pronto!",
   "home.productsTitle": "Telefones",
   "home.planNote": "Assinatura do aplicativo: 20 € por semana",
+  "home.soldOut": "Nenhum telefone disponível no momento. Volte em breve!",
 
   // Fiches téléphones (prix communs aux deux langues)
   "product.iphone-se-2020.name": "iPhone SE 2020",
@@ -196,6 +197,10 @@ export const DEFAULTS_PT: Record<string, string> = {
   "admin.sellerConfirm": "Confirmar",
   "admin.sellerNone": "Primeiro adicione um funcionário na Caixa.",
   "admin.sellerDone": "Venda concluída — comissão para",
+  "admin.cancelReceipt.pdf": "Comprovante PDF",
+  "admin.cancelReceipt.email": "Enviar por e-mail",
+  "admin.cancelReceipt.whatsapp": "Enviar no WhatsApp",
+  "admin.cancelReceipt.sent": "Comprovante enviado por e-mail.",
   "catalog.title": "Telefones à venda",
   "catalog.intro": "Adicione um novo telefone ou retire um da loja.",
   "catalog.add": "Adicionar um telefone",

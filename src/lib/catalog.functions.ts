@@ -13,6 +13,8 @@ export type CatalogProduct = {
   fullPaymentOnly: boolean;
   imageUrl: string | null;
   active: boolean;
+  /** Quantité en stock (0 = pas sur la page d'accueil). */
+  stock: number;
 };
 
 /** Catalogue public (téléphones en vente et anciens, pour afficher les vieilles commandes). */
@@ -31,6 +33,7 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async (): Pr
       fullPaymentOnly: r.full_payment_only,
       imageUrl: r.image_url,
       active: r.active,
+      stock: Number(r.stock ?? 0),
     }));
   } catch (e) {
     console.error(e);

@@ -29,6 +29,7 @@ export type Database = {
           sort: number
           tag: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           commission?: number
@@ -66,6 +67,7 @@ export type Database = {
           name: string
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -95,6 +97,7 @@ export type Database = {
           unit_price: number | null
           units: number | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -145,7 +148,7 @@ export type Database = {
           delivery_method: string
           discount: number
           id: string
-          items: Json
+          items: NonNullable<Json>
           name: string
           notes: string | null
           payment_env: string | null
@@ -168,6 +171,7 @@ export type Database = {
           updated_at: string
           visionx_code: string | null
         }
+        ComputedFields: never
         Insert: {
           address: string
           amount_paid?: number
@@ -179,7 +183,7 @@ export type Database = {
           delivery_method?: string
           discount?: number
           id?: string
-          items?: Json
+          items?: NonNullable<Json>
           name: string
           notes?: string | null
           payment_env?: string | null
@@ -213,7 +217,7 @@ export type Database = {
           delivery_method?: string
           discount?: number
           id?: string
-          items?: Json
+          items?: NonNullable<Json>
           name?: string
           notes?: string | null
           payment_env?: string | null
@@ -271,6 +275,7 @@ export type Database = {
           warranty_sent_at: string | null
           warranty_token: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           cancel_token?: string
@@ -343,6 +348,7 @@ export type Database = {
           quantity: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           product_id: string
           quantity?: number
@@ -363,6 +369,7 @@ export type Database = {
           created_at: string
           seller_id: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           amount: number
@@ -385,6 +392,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -404,6 +412,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -431,6 +440,7 @@ export type Database = {
           status_at: string | null
           wa_message_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           due_on: string
@@ -462,16 +472,17 @@ export type Database = {
           delivery_id: string
           event: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string | null
           processing_error: string | null
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           delivery_id: string
           event: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
           received_at?: string
@@ -480,7 +491,7 @@ export type Database = {
           delivery_id?: string
           event?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           processing_error?: string | null
           received_at?: string
