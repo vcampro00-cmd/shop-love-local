@@ -1,7 +1,7 @@
 # Roadmap
 
 ## En cours
-- [ ] Paiement en 3 fois dans le panier, avec code propriétaire, contrat, prélèvements et suivi des deux échéances restantes.
+- [x] Paiement en 3 fois dans le panier, avec code propriétaire, contrat, prélèvements et suivi des deux échéances restantes — achat Stripe fictif et solde vérifiés, 96 tests approuvés.
 - [ ] Avis par e-mail au propriétaire à chaque nouvelle commande — bloqué : il faut un domaine d'envoi qui lui appartient (gmail.com ne peut pas être expéditeur vérifié). En attendant, les commandes s'affichent dans « Commandes reçues ».
 
 ## Ouvert (à la demande du client)

@@ -14,6 +14,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     let matches = true;
     const query = {
       select: () => query,
+      or: () => query, order: () => query, limit: () => query,
       eq: (key: string, value: unknown) => { if (mocks.row[key] !== value) matches = false; return query; },
       is: (key: string) => { if (mocks.row[key] != null) matches = false; return query; },
       in: (key: string, values: unknown[]) => { if (!values.includes(mocks.row[key])) matches = false; return query; },
@@ -27,7 +28,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return query;
   } },
 }));
-import { applyPaidSession, chargeSecondNow } from "@/lib/payments.server";
+import { applyPaidSession, chargeSecondNow, chargeDueInstallments } from "@/lib/payments.server";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -79,6 +80,22 @@ describe("three instalments in the shop checkout", () => {
     await chargeSecondNow("order", 2);
     expect((await chargeSecondNow("order", 2)).ok).toBe(false);
     expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+  it("automatic collection waits for the next unpaid due date even if a later date is overdue", async () => {
+    await applyPaidSession("cs_test", "sandbox");
+    mocks.row['third_charge_due_at'] = "2026-12-10T13:45:00Z";
+    expect(await chargeDueInstallments()).toEqual({ charged: 0, failed: 0 });
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("automatic collection after manual collection charges only the third and never repeats it", async () => {
+    await applyPaidSession("cs_test", "sandbox");
+    await chargeSecondNow("order", 2);
+    expect(await chargeDueInstallments()).toEqual({ charged: 0, failed: 0 });
+    vi.setSystemTime(new Date("2026-12-25T14:00:00Z"));
+    expect(await chargeDueInstallments()).toEqual({ charged: 1, failed: 0 });
+    expect(await chargeDueInstallments()).toEqual({ charged: 0, failed: 0 });
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(mocks.row['amount_paid']).toBe(300);
   });
   it("does not collect the third before the second or any balance after cancellation", async () => {
     await applyPaidSession("cs_test", "sandbox");
