@@ -1,5 +1,5 @@
 import { createStripeClient, getStripeErrorMessage, type StripeEnv } from "./stripe.server";
-import { SECOND_CHARGE_DELAY_DAYS, secondPaymentKey } from "./pricing";
+import { SECOND_CHARGE_DELAY_DAYS, secondPaymentKey, openOrderInstallments } from "./pricing";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -27,7 +27,7 @@ export async function applyPaidSession(sessionId: string, env: StripeEnv): Promi
   const pm = typeof pi?.payment_method === "string" ? pi.payment_method : pi?.payment_method?.id ?? null;
   const customer = typeof session.customer === "string" ? session.customer : session.customer?.id ?? null;
 
-  if (order.payment_plan === "split" && Number(order.second_amount) > 0) {
+  if (order.payment_plan !== "full" && Number(order.second_amount) > 0) {
     // Date déjà choisie par le propriétaire ? On la garde, sinon 7 jours plus tard.
     const due = order.second_charge_due_at ?? new Date(Date.now() + SECOND_CHARGE_DELAY_DAYS * 86400_000).toISOString();
     await db
@@ -36,6 +36,7 @@ export async function applyPaidSession(sessionId: string, env: StripeEnv): Promi
         payment_status: "acompte_paye",
         amount_paid: paidNow,
         second_charge_due_at: due,
+        third_charge_due_at: order.payment_plan === "split3" ? order.third_charge_due_at ?? new Date(Date.now() + 2 * SECOND_CHARGE_DELAY_DAYS * 86400_000).toISOString() : null,
         stripe_customer_id: customer,
         stripe_payment_method_id: pm,
         payment_env: env,
@@ -73,7 +74,7 @@ export async function applyPaidSession(sessionId: string, env: StripeEnv): Promi
           .map((i) => `${i.qty} × ${catalog.get(i.id)?.name ?? i.id}`)
           .join(", "),
         total: eur(order.total),
-        plan: order.payment_plan === "split" ? "En 2 fois" : "En une fois",
+        plan: order.payment_plan === "split3" ? "En 3 fois" : order.payment_plan === "split" ? "En 2 fois" : "En une fois",
       },
     });
   } catch (e) {
@@ -90,12 +91,14 @@ type OrderRow = import("@/integrations/supabase/types").Database["public"]["Tabl
  */
 async function chargeOrderSecond(o: OrderRow, retry = false): Promise<{ ok: true } | { ok: false; reason: string }> {
   const db = await admin();
+  const installment = openOrderInstallments(o)[0];
+  if (!installment) return { ok: false, reason: "Rien à prélever." };
   const env = (o.payment_env === "live" ? "live" : "sandbox") as StripeEnv;
-  const amount = Math.round(Number(o.second_amount) * 100);
+  const amount = Math.round(installment.amount * 100);
   try {
     if (!o.stripe_customer_id || !o.stripe_payment_method_id || amount < 50) throw new Error("Carte manquante");
     const stripe = createStripeClient(env);
-    const baseKey = secondPaymentKey(o.id, o.second_charge_due_at);
+    const baseKey = installment.number === 2 ? secondPaymentKey(o.id, installment.dueAt) : `order-${o.id}-third${installment.dueAt ? `-${installment.dueAt}` : ""}`;
     const key = retry ? `${baseKey}-retry-${Math.floor(Date.now() / 60000)}` : baseKey;
     const pi = await stripe.paymentIntents.create(
       {
@@ -105,27 +108,35 @@ async function chargeOrderSecond(o: OrderRow, retry = false): Promise<{ ok: true
         payment_method: o.stripe_payment_method_id,
         off_session: true,
         confirm: true,
-        description: `Commande ${o.ref} — 2e paiement`,
-        metadata: { orderId: o.id, installment: "2" },
+        description: `Commande ${o.ref} — ${installment.number}e paiement`,
+        metadata: { orderId: o.id, installment: String(installment.number) },
       },
       { idempotencyKey: key },
     );
     if (pi.status !== "succeeded") throw new Error(`Statut ${pi.status}`);
-    await db
+    const paidAt = new Date().toISOString();
+    const remaining = openOrderInstallments(o).length > 1;
+    const { error } = await db
       .from("orders")
-      .update({ payment_status: "paye", amount_paid: Number(o.total), second_charge_due_at: null })
+      .update({
+        payment_status: remaining ? "acompte_paye" : "paye",
+        amount_paid: Math.round((Number(o.amount_paid) + installment.amount) * 100) / 100,
+        ...(installment.number === 2 ? { second_paid_at: paidAt, second_charge_due_at: null } : { third_paid_at: paidAt, third_charge_due_at: null }),
+      })
       .eq("id", o.id)
+      .is(installment.number === 2 ? "second_paid_at" : "third_paid_at", null)
       .in("payment_status", ["acompte_paye", "echec_solde"]);
+    if (error) throw new Error(error.message);
     return { ok: true };
   } catch (e) {
     const reason = getStripeErrorMessage(e);
     console.error("Second charge failed", o.id, reason);
-    await db.from("orders").update({ payment_status: "echec_solde" }).eq("id", o.id).eq("payment_status", "acompte_paye");
+    await db.from("orders").update({ payment_status: "echec_solde" }).eq("id", o.id).eq("payment_status", "acompte_paye").is(installment.number === 2 ? "second_paid_at" : "third_paid_at", null);
     try {
       const { sendTemplateEmail } = await import("./email-templates/send-email");
       await sendTemplateEmail("second-payment-failed", "", {
         idempotencyKey: `second-payment-failed-${o.id}${retry ? `-${Date.now()}` : ""}`,
-        templateData: { ref: o.ref, name: o.name, phone: o.phone, amount: `${Number(o.second_amount).toFixed(2).replace(".", ",")} €`, reason },
+        templateData: { ref: o.ref, name: o.name, phone: o.phone, amount: `${installment.amount.toFixed(2).replace(".", ",")} € (${installment.number}e paiement)`, reason },
       });
     } catch (err) {
       console.error("second-payment-failed email failed", err);
@@ -135,12 +146,13 @@ async function chargeOrderSecond(o: OrderRow, retry = false): Promise<{ ok: true
 }
 
 /** Bouton « Prélever maintenant » du propriétaire (rôle vérifié par l'appelant). */
-export async function chargeSecondNow(orderId: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+export async function chargeSecondNow(orderId: string, installment?: 2 | 3): Promise<{ ok: true } | { ok: false; reason: string }> {
   const db = await admin();
   const { data: o } = await db.from("orders").select("*").eq("id", orderId).maybeSingle();
-  if (!o || o.payment_plan !== "split") return { ok: false, reason: "Commande introuvable." };
+  if (!o || o.payment_plan === "full") return { ok: false, reason: "Commande introuvable." };
   if (o.payment_status === "paye") return { ok: false, reason: "Déjà payé." };
   if (o.payment_status !== "acompte_paye" && o.payment_status !== "echec_solde") return { ok: false, reason: "Rien à prélever." };
+  if (installment && openOrderInstallments(o)[0]?.number !== installment) return { ok: false, reason: "Cette échéance est déjà réglée ou un paiement précédent reste dû." };
   return chargeOrderSecond(o, o.payment_status === "echec_solde");
 }
 
@@ -151,12 +163,15 @@ export async function chargeDueInstallments(): Promise<{ charged: number; failed
     .from("orders")
     .select("*")
     .eq("payment_status", "acompte_paye")
-    .lte("second_charge_due_at", new Date().toISOString())
+    .or(`second_charge_due_at.lte.${new Date().toISOString()},third_charge_due_at.lte.${new Date().toISOString()}`)
+    .order("created_at")
     .limit(50);
 
   let charged = 0;
   let failed = 0;
   for (const o of due ?? []) {
+    const next = openOrderInstallments(o)[0];
+    if (!next?.dueAt || new Date(next.dueAt).getTime() > Date.now()) continue;
     const r = await chargeOrderSecond(o);
     if (r.ok) charged++;
     else failed++;

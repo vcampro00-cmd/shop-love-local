@@ -1,5 +1,6 @@
 import { whatsappDigits } from "./cash";
 import { paymentSchedule, type ScheduledPayment } from "./payment-schedule";
+import { openOrderInstallments } from "./pricing";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/whatsapp";
 const SITE = "https://vcampro.shop";
@@ -73,11 +74,13 @@ export async function sendDueReminders(opts: { onlyReminderId?: string } = {}): 
   }
 
   if (!opts.onlyReminderId) {
-    const { data: orders, error: e2 } = await db.from("orders").select("id, name, phone, ref, second_amount, second_charge_due_at").eq("payment_status", "acompte_paye").not("second_charge_due_at", "is", null);
+    const { data: orders, error: e2 } = await db.from("orders").select("*").eq("payment_status", "acompte_paye").order("created_at").limit(500);
     if (e2) throw e2;
     for (const o of orders ?? []) {
-      if (!o.second_charge_due_at || !isDueNow(parisDay(o.second_charge_due_at), today)) continue;
-      jobs.push({ kind: "second", sourceId: o.id, phone: o.phone, template: "vcampro_second_paiement", params: [o.name, o.ref, `${euros(Number(o.second_amount))} (le ${frDay(parisDay(o.second_charge_due_at))})`] });
+      const next = openOrderInstallments(o)[0];
+      if (!next?.dueAt || !isDueNow(parisDay(next.dueAt), today)) continue;
+      // Keep the approved template, while identifying the actual outstanding instalment.
+      jobs.push({ kind: "second", sourceId: o.id, phone: o.phone, template: "vcampro_second_paiement", params: [o.name, o.ref, `${euros(next.amount)} (paiement ${next.number}, le ${frDay(parisDay(next.dueAt))})`] });
     }
   }
 

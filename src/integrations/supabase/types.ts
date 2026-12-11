@@ -162,11 +162,15 @@ export type Database = {
           second_amount: number
           second_cancelled_at: string | null
           second_charge_due_at: string | null
+          second_paid_at: string | null
           seller_id: string | null
           status: Database["public"]["Enums"]["order_status"]
           stripe_customer_id: string | null
           stripe_payment_method_id: string | null
           subtotal: number
+          third_amount: number
+          third_charge_due_at: string | null
+          third_paid_at: string | null
           total: number
           updated_at: string
           visionx_code: string | null
@@ -197,11 +201,15 @@ export type Database = {
           second_amount?: number
           second_cancelled_at?: string | null
           second_charge_due_at?: string | null
+          second_paid_at?: string | null
           seller_id?: string | null
           status?: Database["public"]["Enums"]["order_status"]
           stripe_customer_id?: string | null
           stripe_payment_method_id?: string | null
           subtotal: number
+          third_amount?: number
+          third_charge_due_at?: string | null
+          third_paid_at?: string | null
           total: number
           updated_at?: string
           visionx_code?: string | null
@@ -231,11 +239,15 @@ export type Database = {
           second_amount?: number
           second_cancelled_at?: string | null
           second_charge_due_at?: string | null
+          second_paid_at?: string | null
           seller_id?: string | null
           status?: Database["public"]["Enums"]["order_status"]
           stripe_customer_id?: string | null
           stripe_payment_method_id?: string | null
           subtotal?: number
+          third_amount?: number
+          third_charge_due_at?: string | null
+          third_paid_at?: string | null
           total?: number
           updated_at?: string
           visionx_code?: string | null

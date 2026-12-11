@@ -38,6 +38,9 @@ export type Reminder = {
   createdAt: string;
   /** 2e paiement d'une commande du site : ne peut pas être supprimé, disparaît une fois payé. */
   fromOrder?: boolean;
+  orderId?: string;
+  installment?: 2 | 3;
+  threeTimes?: boolean;
   failed?: boolean;
   canCharge?: boolean;
   /** Reste d'une vente en espèces : le client paie en main propre, le propriétaire valide à la main. */
@@ -45,7 +48,7 @@ export type Reminder = {
 };
 
 export function canChargeReminder(r: Pick<Reminder, "paid" | "fromOrder" | "canCharge">): boolean {
-  return !r.paid && Boolean(r.fromOrder || r.canCharge);
+  return !r.paid && (r.fromOrder ? r.canCharge !== false : Boolean(r.canCharge));
 }
 
 /** Numéro WhatsApp au format international, chiffres uniquement (33… pour la France). */

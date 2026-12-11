@@ -48,7 +48,39 @@ export function normalizePromoCode(code: string): string {
   return code.trim().toUpperCase().replace(/\s+/g, "");
 }
 
-export type PaymentPlan = "full" | "split";
+export type PaymentPlan = "full" | "split" | "split3";
+
+export function paymentCount(plan: PaymentPlan): 1 | 2 | 3 {
+  return plan === "split3" ? 3 : plan === "split" ? 2 : 1;
+}
+
+/** Split the complete order, including delivery and discounts, in integer cents. */
+export function orderPaymentAmounts(total: number, plan: PaymentPlan): number[] {
+  const count = paymentCount(plan);
+  const cents = Math.round(total * 100);
+  const base = Math.floor(cents / count);
+  return Array.from({ length: count }, (_, i) => (base + (i < cents % count ? 1 : 0)) / 100);
+}
+
+export type InstallmentOrder = {
+  payment_plan: string;
+  payment_status: string;
+  second_amount: number;
+  second_charge_due_at: string | null;
+  second_paid_at?: string | null;
+  third_amount?: number;
+  third_charge_due_at?: string | null;
+  third_paid_at?: string | null;
+};
+
+/** Both unpaid balances stay visible; collection always starts with the earliest unpaid instalment. */
+export function openOrderInstallments(order: InstallmentOrder): { number: 2 | 3; amount: number; dueAt: string | null }[] {
+  if (order.payment_plan === "full" || !["en_attente", "acompte_paye", "echec_solde"].includes(order.payment_status)) return [];
+  const result: { number: 2 | 3; amount: number; dueAt: string | null }[] = [];
+  if (!order.second_paid_at && Number(order.second_amount) > 0) result.push({ number: 2, amount: Number(order.second_amount), dueAt: order.second_charge_due_at });
+  if (order.payment_plan === "split3" && !order.third_paid_at && Number(order.third_amount) > 0) result.push({ number: 3, amount: Number(order.third_amount), dueAt: order.third_charge_due_at ?? null });
+  return result;
+}
 
 /** Téléphones qui se paient uniquement en une fois (jamais en 2 fois). */
 export const FULL_PAYMENT_ONLY_IDS = ["iphone-7-gps-manager"] as const;
@@ -66,10 +98,8 @@ export function canPayInTwoTimes(
  * En 2 fois : deux moitiés (au centime près, le centime en trop va sur le 1er paiement).
  */
 export function splitPayment(total: number, plan: PaymentPlan): { now: number; later: number } {
-  if (plan === "full") return { now: total, later: 0 };
-  const cents = Math.round(total * 100);
-  const nowCents = Math.ceil(cents / 2);
-  return { now: nowCents / 100, later: (cents - nowCents) / 100 };
+  const amounts = orderPaymentAmounts(total, plan);
+  return { now: amounts[0] ?? 0, later: amounts.slice(1).reduce((sum, n) => Math.round((sum + n) * 100) / 100, 0) };
 }
 
 /** Le 2e prélèvement a lieu 7 jours après le 1er paiement. */

@@ -6,7 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { DEFAULTS } from "./content.defaults";
 import { numFromText } from "./content";
-import { canPayInTwoTimes, computeTotals, makeOrderRef, secondPaymentSchedule, splitPayment, type CartItem } from "./pricing";
+import { computeTotals, makeOrderRef, secondPaymentSchedule, splitPayment, orderPaymentAmounts, paymentCount, type PaymentPlan, type CartItem } from "./pricing";
 import { createStripeClient, getStripeErrorMessage } from "./stripe.server";
 
 const ORDER_STATUSES = ["nouveau", "prepare", "envoye", "livre", "annule"] as const;
@@ -30,13 +30,17 @@ export type Order = {
   total: number;
   discount: number;
   promo_code: string | null;
-  payment_plan: "full" | "split";
+  payment_plan: PaymentPlan;
   delivery_method: "livraison" | "retrait";
   payment_method: "carte" | "especes";
   payment_status: "en_attente" | "paye" | "acompte_paye" | "echec_solde" | "solde_annule";
   amount_paid: number;
   second_amount: number;
   second_charge_due_at: string | null;
+  second_paid_at: string | null;
+  third_amount: number;
+  third_charge_due_at: string | null;
+  third_paid_at: string | null;
   seller_id: string | null;
   visionx_code: string | null;
   cancel_token: string;
@@ -60,13 +64,17 @@ function toOrder(r: OrderRow): Order {
     total: Number(r.total),
     discount: Number(r.discount ?? 0),
     promo_code: r.promo_code ?? null,
-    payment_plan: r.payment_plan === "split" ? "split" : "full",
+    payment_plan: r.payment_plan === "split3" ? "split3" : r.payment_plan === "split" ? "split" : "full",
     delivery_method: r.delivery_method === "retrait" ? "retrait" : "livraison",
     payment_method: r.payment_method === "especes" ? "especes" : "carte",
     payment_status: r.payment_status as Order["payment_status"],
     amount_paid: Number(r.amount_paid),
     second_amount: Number(r.second_amount),
     second_charge_due_at: r.second_charge_due_at,
+    second_paid_at: r.second_paid_at,
+    third_amount: Number(r.third_amount),
+    third_charge_due_at: r.third_charge_due_at,
+    third_paid_at: r.third_paid_at,
     seller_id: r.seller_id ?? null,
     visionx_code: r.visionx_code ?? null,
     cancel_token: r.cancel_token,
@@ -111,7 +119,7 @@ const orderPayload = z
       .array(z.object({ id: z.string().max(64), qty: z.number().int().min(1).max(20) }))
       .min(1, "Votre panier est vide")
       .max(20),
-    plan: z.enum(["full", "split"]).default("full"),
+    plan: z.enum(["full", "split", "split3"]).default("full"),
     delivery_method: z.enum(["livraison", "retrait"]).default("livraison"),
     payment_method: z.enum(["carte", "especes"]).default("carte"),
     promo_code: z.string().max(30).optional(),
@@ -136,9 +144,9 @@ export const createOrder = createServerFn({ method: "POST" })
     for (const item of data.items) {
       if (!catalog.has(item.id)) throw new Error("Cet article n'est plus en vente.");
     }
-    if (data.plan === "split") {
+    if (data.plan !== "full") {
       // Le 2 fois n'est ouvert qu'avec le code donné par le propriétaire, et jamais pour un téléphone « une seule fois ».
-      if (!isSplitCode(data.split_code ?? "")) throw new Error("Code de paiement en 2 fois invalide.");
+      if (!isSplitCode(data.split_code ?? "")) throw new Error("Code de paiement en plusieurs fois invalide.");
       const fullOnly = data.items.some((i) => (catalog.get(i.id) as { fullPaymentOnly?: boolean } | undefined)?.fullPaymentOnly);
       if (fullOnly) throw new Error("Un article du panier se paie uniquement en une fois.");
     }
@@ -157,6 +165,8 @@ export const createOrder = createServerFn({ method: "POST" })
     if (totals.total <= 0) throw new Error("Commande impossible : vérifiez les articles du panier.");
 
     const cash = data.payment_method === "especes";
+    const amounts = orderPaymentAmounts(totals.total, cash ? "full" : data.plan);
+    if (amounts.some((amount) => amount < 0.5)) throw new Error("Montant insuffisant pour ce paiement.");
     const bytes = new Uint8Array(8);
     crypto.getRandomValues(bytes);
     const ref = makeOrderRef(Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""));
@@ -183,7 +193,8 @@ export const createOrder = createServerFn({ method: "POST" })
         payment_plan: cash ? "full" : data.plan,
         delivery_method: data.delivery_method,
         payment_method: data.payment_method,
-        second_amount: cash ? 0 : splitPayment(totals.total, data.plan).later,
+        second_amount: amounts[1] ?? 0,
+        third_amount: amounts[2] ?? 0,
       })
       .select("id, ref")
       .single();
@@ -247,7 +258,7 @@ export const setOrderStatus = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const secondDatePayload = z.object({ id: z.string().uuid(), date: z.string().max(10) });
+const secondDatePayload = z.object({ id: z.string().uuid(), date: z.string().max(10), installment: z.union([z.literal(2), z.literal(3)]).default(2) });
 
 /** Choisit la date du 2e prélèvement d'une commande en 2 fois — réservé au propriétaire. */
 export const setSecondChargeDate = createServerFn({ method: "POST" })
@@ -255,16 +266,18 @@ export const setSecondChargeDate = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => secondDatePayload.parse(input))
   .handler(async ({ data, context }) => {
     if (!(await isAdmin(context.supabase, context.userId))) throw new Error("Accès réservé au propriétaire.");
-    const { data: order } = await context.supabase.from("orders").select("payment_status, payment_plan, second_charge_due_at").eq("id", data.id).maybeSingle();
-    if (!order || order.payment_plan !== "split") throw new Error("Commande introuvable.");
+    const { data: order } = await context.supabase.from("orders").select("*").eq("id", data.id).maybeSingle();
+    if (!order || order.payment_plan === "full" || (data.installment === 3 && order.payment_plan !== "split3")) throw new Error("Commande introuvable.");
+    if (data.installment === 2 ? order.second_paid_at : order.third_paid_at) throw new Error("Ce paiement est déjà réglé.");
     const schedule = secondPaymentSchedule(order.payment_status, data.date.trim());
     if (!schedule) throw new Error("Date invalide ou 2e paiement déjà réglé ou annulé.");
     const { data: updated, error } = await context.supabase
       .from("orders")
-      .update(schedule)
+      .update(data.installment === 3 ? { third_charge_due_at: schedule.second_charge_due_at, payment_status: order.second_paid_at ? schedule.payment_status : order.payment_status } : schedule)
       .eq("id", data.id)
-      .eq("payment_plan", "split")
+      .in("payment_plan", ["split", "split3"])
       .eq("payment_status", order.payment_status)
+      .is(data.installment === 3 ? "third_paid_at" : "second_paid_at", null)
       .select("id");
     if (error || !updated?.length) throw new Error("La date n'a pas pu être enregistrée. Actualisez la page.");
     return { ok: true, due: schedule.second_charge_due_at };
@@ -278,9 +291,9 @@ export const cancelSecondPayment = createServerFn({ method: "POST" })
     if (!(await isAdmin(context.supabase, context.userId))) throw new Error("Accès réservé au propriétaire.");
     const { data: rows, error } = await context.supabase
       .from("orders")
-      .update({ payment_status: "solde_annule", second_charge_due_at: null, second_cancelled_at: new Date().toISOString() })
+      .update({ payment_status: "solde_annule", second_charge_due_at: null, third_charge_due_at: null, second_cancelled_at: new Date().toISOString() })
       .eq("id", data.id)
-      .eq("payment_plan", "split")
+      .in("payment_plan", ["split", "split3"])
       .in("payment_status", ["acompte_paye", "echec_solde"])
       .select("id, ref, name, customer_email, cancel_token");
     if (error) throw new Error("Le 2e paiement n'a pas pu être annulé.");
@@ -321,11 +334,11 @@ export const resendCancelReceipt = createServerFn({ method: "POST" })
 /** Le propriétaire prélève le 2e paiement tout de suite ; le prélèvement auto ne se refait pas ensuite. */
 export const chargeSecondPaymentNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), installment: z.union([z.literal(2), z.literal(3)]).optional() }).parse(input))
   .handler(async ({ data, context }) => {
     if (!(await isAdmin(context.supabase, context.userId))) throw new Error("Accès réservé au propriétaire.");
     const { chargeSecondNow } = await import("./payments.server");
-    const r = await chargeSecondNow(data.id);
+    const r = await chargeSecondNow(data.id, data.installment);
     return r.ok ? { ok: true as const } : { error: r.reason };
   });
 
@@ -355,7 +368,7 @@ export const setOrderVisionx = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => visionxPayload.parse(input))
   .handler(async ({ data, context }) => {
     if (!(await isAdmin(context.supabase, context.userId))) throw new Error("Accès réservé au propriétaire.");
-    const { error } = await context.supabase.from("orders").update({ visionx_code: data.code }).eq("id", data.id).eq("payment_plan", "split");
+    const { error } = await context.supabase.from("orders").update({ visionx_code: data.code }).eq("id", data.id).in("payment_plan", ["split", "split3"]);
     if (error) throw new Error("Le code n'a pas pu être enregistré.");
     return { ok: true };
   });
@@ -424,8 +437,8 @@ export const startPayment = createServerFn({ method: "POST" })
       const customerId =
         row.stripe_customer_id ??
         (await stripe.customers.create({ name: order.name, phone: order.phone, metadata: { orderId: order.id } })).id;
-      const split = order.payment_plan === "split";
-      const label = split ? `Commande ${order.ref} — 1er paiement sur 2` : `Commande ${order.ref}`;
+      const split = order.payment_plan !== "full";
+      const label = split ? `Commande ${order.ref} — 1er paiement sur ${paymentCount(order.payment_plan)}` : `Commande ${order.ref}`;
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         ui_mode: "embedded_page",

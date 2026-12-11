@@ -9,7 +9,7 @@ import { brl } from "@/lib/products";
 import { useCatalog } from "@/lib/catalog";
 import { useText, numFromText } from "@/lib/content";
 import { useX } from "@/lib/lang";
-import { canPayInTwoTimes, splitPayment, type PaymentPlan, type DeliveryMethod } from "@/lib/pricing";
+import { canPayInTwoTimes, splitPayment, orderPaymentAmounts, type PaymentPlan, type DeliveryMethod } from "@/lib/pricing";
 import { createOrder, checkSplitCode } from "@/lib/orders.functions";
 import { checkPromo } from "@/lib/inventory.functions";
 import { Button } from "@/components/ui/button";
@@ -72,6 +72,7 @@ function Cart() {
   const discount = promo ? Math.min(promo.amount, subtotal + shipping) : 0;
   const total = subtotal + shipping - discount;
   const parts = splitPayment(total, "split");
+  const threeParts = orderPaymentAmounts(total, "split3");
   // Le 2 fois s'ouvre seulement avec le code donné par le propriétaire, et jamais pour un téléphone « une seule fois ».
   const verifySplit = useServerFn(checkSplitCode);
   const [splitInput, setSplitInput] = useState("");
@@ -112,7 +113,7 @@ function Cart() {
           delivery_method: cash ? "retrait" : method,
           payment_method: payMethod,
           promo_code: promo?.code,
-          split_code: effectivePlan === "split" ? splitCode ?? undefined : undefined,
+          split_code: effectivePlan !== "full" ? splitCode ?? undefined : undefined,
         },
       });
       clear();
@@ -244,7 +245,7 @@ function Cart() {
             <legend className="mb-2 font-bold">{t("pay.choose")}</legend>
             {!splitCode && (
               <div className="mb-2 flex gap-2">
-                <Input placeholder={t("cart.splitCodeLabel")} value={splitInput} onChange={(e) => setSplitInput(e.target.value)} maxLength={30} />
+                <Input placeholder={t("cart.installmentCodeLabel")} value={splitInput} onChange={(e) => setSplitInput(e.target.value)} maxLength={30} />
                 <Button
                   type="button"
                   variant="outline"
@@ -252,38 +253,38 @@ function Cart() {
                     if (!splitInput.trim()) return;
                     try {
                       const r = await verifySplit({ data: { code: splitInput } });
-                      if (!r.valid) { toast.error(t("cart.splitCodeInvalid")); return; }
+                      if (!r.valid) { toast.error(t("cart.installmentCodeInvalid")); return; }
                       if (!canPayInTwoTimes(lines.map((l) => ({ id: l.id, qty: l.qty })), catalog.fullOnlyIds)) { toast.error(t("cart.splitCodeFullOnly")); return; }
                       setSplitCode(splitInput.trim().toUpperCase()); setPlan("split"); setPayMethod("carte");
-                      toast.success(t("cart.splitCodeOk"));
-                    } catch { toast.error(t("cart.splitCodeInvalid")); }
+                      toast.success(t("cart.installmentCodeOk"));
+                    } catch { toast.error(t("cart.installmentCodeInvalid")); }
                   }}
                 >
                   {t("cart.promoApply")}
                 </Button>
               </div>
             )}
-            {(["full", "split"] as const).filter((p) => p !== "split" || twoTimesAllowed).map((p) => (
+            {(["full", "split", "split3"] as const).filter((p) => p === "full" || twoTimesAllowed).map((p) => (
               <label key={p} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${!cash && plan === p ? "border-primary bg-primary/10" : ""}`}>
                 <input type="radio" name="plan" className="mt-1" checked={!cash && plan === p} onChange={() => { setPlan(p); setPayMethod("carte"); }} />
                 <span>
-                  <span className="block font-medium">{p === "full" ? `${t("pay.full")} — ${brl(total)}` : `${t("pay.split")} — 2 × ${brl(parts.now)}`}</span>
+                  <span className="block font-medium">{p === "full" ? `${t("pay.full")} — ${brl(total)}` : p === "split3" ? `${t("pay.split3")} — ${threeParts.map(brl).join(" + ")}` : `${t("pay.split")} — ${brl(parts.now)} + ${brl(parts.later)}`}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {p === "full" ? t("pay.fullHint") : `${brl(parts.now)} ${t("pay.splitNow")}, ${brl(parts.later)} ${t("pay.splitLater")}`}
+                    {p === "full" ? t("pay.fullHint") : p === "split3" ? t("pay.split3Hint").replaceAll("{first}", brl(threeParts[0] ?? 0)).replaceAll("{second}", brl(threeParts[1] ?? 0)).replaceAll("{third}", brl(threeParts[2] ?? 0)) : `${brl(parts.now)} ${t("pay.splitNow")}, ${brl(parts.later)} ${t("pay.splitLater")}`}
                   </span>
                 </span>
               </label>
             ))}
-            {plan === "split" && !cash && (
+            {effectivePlan !== "full" && !cash && (
               <div className="rounded-xl border border-primary/40 bg-primary/10 p-4">
-                <p className="text-xs font-bold">{t("cart.splitContractTitle")}</p>
-                <p className="mt-1 text-xs leading-relaxed">{t("cart.splitContract")}</p>
+                <p className="text-xs font-bold">{t(effectivePlan === "split3" ? "cart.split3ContractTitle" : "cart.splitContractTitle")}</p>
+                <p className="mt-1 text-xs leading-relaxed">{t(effectivePlan === "split3" ? "cart.split3Contract" : "cart.splitContract")}</p>
               </div>
             )}
           </fieldset>
         )}
 
-        <Button type="submit" size="lg" disabled={busy} className="mt-6 w-full bg-brand shadow-glow">{cash ? `${t("pay.cashOrder")} — ${brl(total)}` : `${t("cart.pay")} ${brl(effectivePlan === "full" ? total : parts.now)}`}</Button>
+        <Button type="submit" size="lg" disabled={busy} className="mt-6 w-full bg-brand shadow-glow">{cash ? `${t("pay.cashOrder")} — ${brl(total)}` : `${t("cart.pay")} ${brl(splitPayment(total, effectivePlan).now)}`}</Button>
         <p className="mt-3 text-center text-xs text-muted-foreground">{t("cart.demoNote")}</p>
       </aside>
     </form>

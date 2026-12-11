@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { getOrder, confirmPayment } from "@/lib/orders.functions";
 import { getStripeEnvironment } from "@/lib/stripe";
+import { openOrderInstallments } from "@/lib/pricing";
 import { brl } from "@/lib/products";
 import { useCatalog } from "@/lib/catalog";
 import { useText } from "@/lib/content";
@@ -80,8 +81,8 @@ function Confirmed() {
       </p>
 
       <p className="mt-1 text-sm text-muted-foreground">
-        {t(`pay.status.${order.payment_status}`)} · {order.payment_method === "especes" ? t("pay.cash") : order.payment_plan === "split" ? t("pay.split") : t("pay.full")} · {brl(order.amount_paid)} / {brl(order.total)}
-        {order.second_charge_due_at && <> · {t("pay.secondOn")} {new Date(order.second_charge_due_at).toLocaleDateString(dateLocale(lang))}</>}
+        {t(order.payment_plan === "split3" && order.payment_status === "acompte_paye" ? "pay.split3Pending" : order.payment_plan === "split3" && order.payment_status === "echec_solde" ? "pay.split3Failed" : order.payment_plan === "split3" && order.payment_status === "solde_annule" ? "pay.split3Cancelled" : `pay.status.${order.payment_status}`)} · {order.payment_method === "especes" ? t("pay.cash") : order.payment_plan === "split3" ? t("pay.split3") : order.payment_plan === "split" ? t("pay.split") : t("pay.full")} · {brl(order.amount_paid)} / {brl(order.total)}
+        {openOrderInstallments(order).map((part) => part.dueAt && <span key={part.number}> · {t(part.number === 3 ? "pay.thirdOn" : "pay.secondOn")} {new Date(part.dueAt).toLocaleDateString(dateLocale(lang))} — {brl(part.amount)}</span>)}
       </p>
       {order.payment_status === "en_attente" && order.payment_method !== "especes" && !session_id && (
         <Button asChild className="mt-4 bg-brand shadow-glow">

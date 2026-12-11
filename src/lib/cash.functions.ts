@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { type CashBook, type CashEntry, type Reminder } from "@/lib/cash";
 import { createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
+import { openOrderInstallments } from "@/lib/pricing";
 
 type Ctx = { supabase: any; userId: string };
 
@@ -138,9 +139,16 @@ export const listReminders = createServerFn({ method: "GET" })
     if (error) throw new Error("Impossible d'afficher les rappels.");
     const manual: Reminder[] = (data ?? []).map((r: any) => ({ id: r.id, name: r.name, phone: r.phone, amount: Number(r.amount), note: r.note ?? "", dueDate: r.due_date ?? null, paymentLink: r.payment_link, paid: Boolean(r.paid_session_id), createdAt: r.created_at, cash: Boolean(r.cash), canCharge: r.installment > 1 && Boolean(r.stripe_customer_id && r.stripe_payment_method_id), ...(r.installments > 1 && r.installment > 1 && { note: `${r.note ?? ""}${r.charge_error ? " — échec du prélèvement automatique" : " — prélèvement automatique"}`, failed: Boolean(r.charge_error) }) }));
     // Second instalments of site orders: read-only, dated on the automatic charge day, gone once paid.
-    const { data: orders } = await context.supabase.from("orders").select("id, ref, name, phone, second_amount, second_charge_due_at, payment_status, created_at").in("payment_status", ["acompte_paye", "echec_solde"]);
+    const { data: orders, error: orderError } = await context.supabase.from("orders").select("*").in("payment_status", ["acompte_paye", "echec_solde"]).order("created_at").limit(500);
+    if (orderError) throw new Error("Impossible d'afficher les échéances des commandes.");
     const paris = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-    const fromOrders: Reminder[] = (orders ?? []).map((o: any) => ({ id: o.id, name: o.name, phone: o.phone ?? "", amount: Number(o.second_amount), note: `Commande ${o.ref} — 2e paiement${o.payment_status === "echec_solde" ? " (échec du prélèvement)" : ""}`, dueDate: o.second_charge_due_at ? paris(o.second_charge_due_at) : null, paymentLink: null, paid: false, createdAt: o.created_at, fromOrder: true, failed: o.payment_status === "echec_solde" }));
+    const fromOrders: Reminder[] = (orders ?? []).flatMap((o) => openOrderInstallments(o).map((part, index) => ({
+      id: part.number === 2 ? o.id : `${o.id}-third`, orderId: o.id, installment: part.number, threeTimes: o.payment_plan === "split3",
+      name: o.name, phone: o.phone ?? "", amount: part.amount,
+      note: `Commande ${o.ref} — ${part.number}e paiement${index === 0 && o.payment_status === "echec_solde" ? " (échec du prélèvement)" : ""}`,
+      dueDate: part.dueAt ? paris(part.dueAt) : null, paymentLink: null, paid: false, createdAt: o.created_at,
+      fromOrder: true, canCharge: index === 0, failed: index === 0 && o.payment_status === "echec_solde",
+    })));
     return [...manual, ...fromOrders].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.createdAt.localeCompare(b.createdAt));
   });
 

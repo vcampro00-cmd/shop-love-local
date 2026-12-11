@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Check, CheckCheck, Inbox, MapPin, Trash2, X } from "lucide-react";
 import { formatVisionxCode, isVisionxCode } from "@/lib/phone";
+import { openOrderInstallments } from "@/lib/pricing";
 import { todayParis } from "@/lib/cash";
 import { whatsappDigits } from "@/lib/cash";
 import { cancelSecondPayment, resendCancelReceipt, chargeSecondPaymentNow, listAllOrders, orderAction, setOrderPhone, setOrderStatus, setOrderVisionx, setSecondChargeDate, type Order } from "@/lib/orders.functions";
@@ -145,13 +146,13 @@ function AdminOrders() {
     }
   }
 
-  async function chargeNow(id: string) {
-    if (!window.confirm(t("admin.chargeNow.confirm"))) return;
+  async function chargeNow(id: string, installment?: 2 | 3) {
+    if (!window.confirm(t("admin.installmentCharge.confirm"))) return;
     setBusyId(id);
     try {
-      const r = await chargeNowFn({ data: { id } });
+      const r = await chargeNowFn({ data: { id, ...(installment ? { installment } : {}) } });
       if ("error" in r) throw new Error(r.error);
-      toast.success(t("admin.chargeNow.saved"));
+      toast.success(t("admin.installmentCharge.saved"));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Action impossible.");
     } finally {
@@ -173,12 +174,12 @@ function AdminOrders() {
   }
 
   /** Renonce au 2e prélèvement : il ne sera plus tenté ni affiché comme dû. */
-  async function cancelSecond(id: string) {
-    if (!window.confirm(t("admin.cancelSecond.confirm"))) return;
+  async function cancelSecond(id: string, threeTimes = false) {
+    if (!window.confirm(t(threeTimes ? "admin.cancelBalance.confirm" : "admin.cancelSecond.confirm"))) return;
     setBusyId(id);
     try {
       await cancelSecondFn({ data: { id } });
-      toast.success(t("admin.cancelSecond.saved"));
+      toast.success(t(threeTimes ? "admin.cancelBalance.saved" : "admin.cancelSecond.saved"));
       await queryClient.invalidateQueries({ queryKey: ["all-orders"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Action impossible.");
@@ -234,34 +235,34 @@ function AdminOrders() {
                 {t("admin.total")} : {brl(o.total)}
               </span>
               <span className="w-full text-sm">
-                <span className="font-medium">{t(`pay.status.${o.payment_status}`)}</span>
-                <span className="text-muted-foreground"> · {o.payment_method === "especes" ? t("pay.cash") : o.payment_plan === "split" ? t("pay.split") : t("pay.full")} · {brl(o.amount_paid)} / {brl(o.total)}</span>
-                {o.second_charge_due_at && <span className="text-muted-foreground"> · {t("pay.secondOn")} {new Date(o.second_charge_due_at).toLocaleDateString("fr-FR")}</span>}
+                <span className="font-medium">{t(o.payment_plan === "split3" && o.payment_status === "acompte_paye" ? "pay.split3Pending" : o.payment_plan === "split3" && o.payment_status === "echec_solde" ? "pay.split3Failed" : o.payment_plan === "split3" && o.payment_status === "solde_annule" ? "pay.split3Cancelled" : `pay.status.${o.payment_status}`)}</span>
+                <span className="text-muted-foreground"> · {o.payment_method === "especes" ? t("pay.cash") : o.payment_plan === "split3" ? t("pay.split3") : o.payment_plan === "split" ? t("pay.split") : t("pay.full")} · {brl(o.amount_paid)} / {brl(o.total)}</span>
+                {openOrderInstallments(o).map((part) => part.dueAt && <span key={part.number} className="text-muted-foreground"> · {t(part.number === 3 ? "pay.thirdOn" : "pay.secondOn")} {new Date(part.dueAt).toLocaleDateString("fr-FR")} — {brl(part.amount)}</span>)}
               </span>
             </div>
 
-            {o.payment_plan === "split" && (
+            {o.payment_plan !== "full" && (
               <VisionxCode order={o} onSaved={() => queryClient.invalidateQueries({ queryKey: ["all-orders"] })} />
             )}
 
-            {o.payment_plan === "split" && (o.payment_status === "acompte_paye" || o.payment_status === "en_attente") && (
-              <SecondChargeDate order={o} onSaved={() => queryClient.invalidateQueries({ queryKey: ["all-orders"] })} />
-            )}
+            {o.payment_plan !== "full" && ["acompte_paye", "en_attente", "echec_solde"].includes(o.payment_status) && openOrderInstallments(o).map((part) => (
+              <SecondChargeDate key={`${o.id}-${part.number}-${part.dueAt}`} order={o} installment={part.number} onSaved={() => queryClient.invalidateQueries({ queryKey: ["all-orders"] })} />
+            ))}
 
-            {o.payment_plan === "split" && (o.payment_status === "acompte_paye" || o.payment_status === "echec_solde") && (
+            {o.payment_plan !== "full" && (o.payment_status === "acompte_paye" || o.payment_status === "echec_solde") && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {(
-                  <Button size="sm" className="bg-brand" disabled={busyId === o.id} onClick={() => chargeNow(o.id)}>
+                  <Button size="sm" className="bg-brand" disabled={busyId === o.id} onClick={() => chargeNow(o.id, openOrderInstallments(o)[0]?.number)}>
                     {t("admin.chargeNow.button")}
                   </Button>
                 )}
-                <Button size="sm" variant="outline" disabled={busyId === o.id} onClick={() => cancelSecond(o.id)}>
-                  <X className="mr-1 h-4 w-4" />{t("admin.cancelSecond.button")}
+                <Button size="sm" variant="outline" disabled={busyId === o.id} onClick={() => cancelSecond(o.id, o.payment_plan === "split3")}>
+                  <X className="mr-1 h-4 w-4" />{t(o.payment_plan === "split3" ? "admin.cancelBalance.button" : "admin.cancelSecond.button")}
                 </Button>
               </div>
             )}
 
-            {o.payment_plan === "split" && o.payment_status === "solde_annule" && (
+            {o.payment_plan !== "full" && o.payment_status === "solde_annule" && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" asChild>
                   <a href={`/annulation/${o.cancel_token}`} target="_blank" rel="noreferrer">{t("admin.cancelReceipt.pdf")}</a>
@@ -271,7 +272,7 @@ function AdminOrders() {
                 </Button>
                 <Button size="sm" variant="outline" asChild>
                   <a
-                    href={`https://wa.me/${whatsappDigits(o.phone)}?text=${encodeURIComponent(`Bonjour ${o.name}, le 2e paiement de votre commande ${o.ref} a été annulé : aucun prélèvement ne sera plus effectué. Votre justificatif : https://vcampro.shop/annulation/${o.cancel_token}`)}`}
+                    href={`https://wa.me/${whatsappDigits(o.phone)}?text=${encodeURIComponent(o.payment_plan === "split3" ? `${o.name} — ${o.ref} : ${t("admin.cancelBalance.saved")} https://vcampro.shop/annulation/${o.cancel_token}` : `Bonjour ${o.name}, le 2e paiement de votre commande ${o.ref} a été annulé : aucun prélèvement ne sera plus effectué. Votre justificatif : https://vcampro.shop/annulation/${o.cancel_token}`)}`}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -488,16 +489,17 @@ function OrderPhone({ order, onSaved }: { order: Order; onSaved: () => void }) {
   );
 }
 
-function SecondChargeDate({ order, onSaved }: { order: Order; onSaved: () => void }) {
+function SecondChargeDate({ order, onSaved, installment = 2 }: { order: Order; onSaved: () => void; installment?: 2 | 3 }) {
   const t = useText();
   const save = useServerFn(setSecondChargeDate);
-  const current = order.second_charge_due_at?.slice(0, 10) ?? "";
+  const dueAt = installment === 3 ? order.third_charge_due_at : order.second_charge_due_at;
+  const current = dueAt?.slice(0, 10) ?? "";
   const [date, setDate] = useState(current);
   const [busy, setBusy] = useState(false);
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 p-3 text-sm">
-      <span className="font-medium">{t("admin.secondDate.label")}</span>
+      <span className="font-medium">{t(installment === 3 ? "admin.thirdDate.label" : "admin.secondDate.label")}</span>
       <input
         type="date"
         value={date}
@@ -511,8 +513,8 @@ function SecondChargeDate({ order, onSaved }: { order: Order; onSaved: () => voi
         onClick={async () => {
           setBusy(true);
           try {
-            await save({ data: { id: order.id, date } });
-            toast.success(t("admin.secondDate.saved"));
+            await save({ data: { id: order.id, date, installment } });
+            toast.success(t(installment === 3 ? "admin.thirdDate.saved" : "admin.secondDate.saved"));
             onSaved();
           } catch (e) {
             toast.error(e instanceof Error ? e.message : "Date impossible.");
@@ -523,9 +525,9 @@ function SecondChargeDate({ order, onSaved }: { order: Order; onSaved: () => voi
       >
         {t("admin.secondDate.save")}
       </Button>
-      {current && (
+      {dueAt && (
         <span className="text-muted-foreground">
-          {t("pay.secondOn")} {new Date(order.second_charge_due_at!).toLocaleDateString("fr-FR")}
+          {t(installment === 3 ? "pay.thirdOn" : "pay.secondOn")} {new Date(dueAt).toLocaleDateString("fr-FR")}
         </span>
       )}
     </div>

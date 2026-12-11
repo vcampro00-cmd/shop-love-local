@@ -34,7 +34,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 type WarrantyInfo = { id: string; name: string; phone: string; months: number; token: string; paidAt: string; sent: boolean; imei: string; manual: boolean };
 
-function ReminderSecondDate({ id, dueDate }: { id: string; dueDate: string | null }) {
+function ReminderSecondDate({ id, dueDate, installment = 2 }: { id: string; dueDate: string | null; installment?: 2 | 3 }) {
   const t = useText();
   const qc = useQueryClient();
   const save = useServerFn(setSecondChargeDate);
@@ -43,16 +43,16 @@ function ReminderSecondDate({ id, dueDate }: { id: string; dueDate: string | nul
   async function saveDate() {
     setBusy(true);
     try {
-      await save({ data: { id, date } });
-      toast.success(t("admin.secondDate.saved"));
+      await save({ data: { id, date, installment } });
+      toast.success(t(installment === 3 ? "admin.thirdDate.saved" : "admin.secondDate.saved"));
       await qc.invalidateQueries();
     } catch (e) { toast.error(e instanceof Error ? e.message : t("cash.invalid")); }
     finally { setBusy(false); }
   }
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
-      <label htmlFor={`second-date-${id}`} className="text-xs text-muted-foreground">{t("admin.secondDate.label")}</label>
-      <Input id={`second-date-${id}`} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-8 w-40" />
+      <label htmlFor={`date-${id}-${installment}`} className="text-xs text-muted-foreground">{t(installment === 3 ? "admin.thirdDate.label" : "admin.secondDate.label")}</label>
+      <Input id={`date-${id}-${installment}`} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-8 w-40" />
       <Button type="button" size="sm" variant="outline" disabled={busy || !date || date === dueDate} onClick={saveDate}>{t("admin.secondDate.save")}</Button>
     </div>
   );
@@ -181,21 +181,21 @@ function Caisse() {
   const [cardArmed, setCardArmed] = useState<string | null>(null);
   const toCardFn = useServerFn(cashReminderToCard);
   const [chargingId, setChargingId] = useState<string | null>(null);
-  async function chargeNow(id: string, fromOrder = true) {
+  async function chargeNow(id: string, fromOrder = true, installment?: 2 | 3) {
     if (chargingId) return;
-    if (!window.confirm(t("admin.chargeNow.confirm"))) return;
+    if (!window.confirm(t("admin.installmentCharge.confirm"))) return;
     setChargingId(id);
     try {
-      const r = await (fromOrder ? chargeNowFn({ data: { id } }) : chargeReminderFn({ data: { id } }));
+      const r = await (fromOrder ? chargeNowFn({ data: { id, ...(installment ? { installment } : {}) } }) : chargeReminderFn({ data: { id } }));
       if ("error" in r) throw new Error(r.error);
-      toast.success(t("admin.chargeNow.saved"));
+      toast.success(t("admin.installmentCharge.saved"));
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
     await qc.invalidateQueries();
     setChargingId(null);
   }
-  async function cancelSecond(id: string) {
-    if (!window.confirm(t("admin.cancelSecond.confirm"))) return;
-    try { await cancelSecondFn({ data: { id } }); toast.success(t("admin.cancelSecond.saved")); await qc.invalidateQueries({ queryKey: ["reminders"] }); }
+  async function cancelSecond(id: string, threeTimes = false) {
+    if (!window.confirm(t(threeTimes ? "admin.cancelBalance.confirm" : "admin.cancelSecond.confirm"))) return;
+    try { await cancelSecondFn({ data: { id } }); toast.success(t(threeTimes ? "admin.cancelBalance.saved" : "admin.cancelSecond.saved")); await qc.invalidateQueries({ queryKey: ["reminders"] }); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
   }
   // Rappel manuel en échec : l'annuler = le retirer, plus aucun prélèvement automatique.
@@ -640,13 +640,13 @@ function Caisse() {
                     {r.failed && <span className="ml-2 rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground">ÉCHEC</span>}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">{r.phone ? `+${r.phone}` : ""}{r.dueDate ? ` · ${t("cash.reminderDate")} : ${formatDueDate(r.dueDate)}` : ""}{r.note ? ` · ${r.note}` : ""}</p>
-                  {r.fromOrder && !r.paid && <ReminderSecondDate key={`${r.id}-${r.dueDate}`} id={r.id} dueDate={r.dueDate} />}
+                  {r.fromOrder && !r.paid && <ReminderSecondDate key={`${r.id}-${r.dueDate}`} id={r.orderId ?? r.id} dueDate={r.dueDate} installment={r.installment ?? 2} />}
                 </div>
                 {canChargeReminder(r) && (
-                  <Button type="button" size="sm" className="bg-brand h-auto min-h-9 max-w-full whitespace-normal" disabled={chargingId !== null} onClick={() => chargeNow(r.id, Boolean(r.fromOrder))}>{t("admin.chargeNow.button")}</Button>
+                  <Button type="button" size="sm" className="bg-brand h-auto min-h-9 max-w-full whitespace-normal" disabled={chargingId !== null} onClick={() => chargeNow(r.orderId ?? r.id, Boolean(r.fromOrder), r.installment)}>{t("admin.chargeNow.button")}</Button>
                 )}
                 {r.failed && (
-                  <Button type="button" size="sm" variant="destructive" onClick={() => (r.fromOrder ? cancelSecond(r.id) : cancelManual(r.id))}>{t("admin.cancelSecond.button")}</Button>
+                  <Button type="button" size="sm" variant="destructive" onClick={() => (r.fromOrder ? cancelSecond(r.orderId ?? r.id, r.threeTimes) : cancelManual(r.id))}>{t(r.threeTimes ? "admin.cancelBalance.button" : "admin.cancelSecond.button")}</Button>
                 )}
                 {!r.fromOrder && (
                 <div className="flex max-w-full flex-wrap items-center gap-2">
