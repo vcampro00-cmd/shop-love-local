@@ -48,11 +48,12 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 py-2">
+      <div className="mx-auto grid min-h-16 max-w-6xl grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-4 py-3 lg:flex lg:items-center lg:justify-between">
         <Link to="/" className="flex shrink-0 items-center">
           <img src={logo} alt="Vcampro" className="h-9 w-auto" />
         </Link>
-        <nav className="flex min-w-0 flex-wrap items-center justify-end gap-2 whitespace-nowrap text-sm font-medium sm:gap-5">
+        <nav className="flex min-w-0 flex-col items-stretch gap-3 text-sm font-medium lg:flex-row lg:items-center lg:gap-5">
+          <div className="flex min-w-0 flex-col gap-1.5 [&>a]:rounded-lg [&>a]:border [&>a]:border-border [&>a]:px-3 [&>a]:py-2 lg:flex-row lg:items-center lg:gap-5 lg:[&>a]:border-0 lg:[&>a]:p-0">
           <Link to="/" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }} activeOptions={{ exact: true }}>{t("nav.shop")}</Link>
 
           {user ? (
@@ -65,7 +66,9 @@ export function SiteHeader() {
           ) : (
             <Link to="/auth" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("account.signIn")}</Link>
           )}
+          </div>
 
+          <div className="flex flex-wrap items-center justify-end gap-2 lg:flex-nowrap lg:gap-5">
           <div className="flex items-center rounded-full border px-1 py-0.5 text-[11px] font-semibold">
             <button type="button" onClick={() => setLang("fr")} className={`rounded-full px-2 py-1 ${lang === "fr" ? "bg-brand text-primary-foreground" : "text-muted-foreground"}`}>FR</button>
             <button type="button" onClick={() => setLang("pt")} className={`rounded-full px-2 py-1 ${lang === "pt" ? "bg-brand text-primary-foreground" : "text-muted-foreground"}`}>PT-BR</button>
@@ -88,6 +91,7 @@ export function SiteHeader() {
               </Tooltip>
             </TooltipProvider>
           )}
+          </div>
         </nav>
       </div>
     </header>
