@@ -1,5 +1,5 @@
 import { Component, useCallback, type ReactNode } from "react";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { CashBook } from "@/lib/cash";
@@ -22,10 +22,39 @@ vi.mock("@/lib/cash.functions", () => Object.fromEntries([
   "correctCashDrawer", "sendCashConfirmationFn",
 ].map((name) => [name, vi.fn().mockResolvedValue([])])));
 
-import { getCashBook } from "@/lib/cash.functions";
+import { addReminder, getCashBook, sendCashConfirmationFn } from "@/lib/cash.functions";
 import { Route } from "@/routes/_authenticated/caisse";
 
 describe("Caisse loading", () => {
+  it("sends a cash schedule immediately with zero received and a future first payment", async () => {
+    vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
+    vi.mocked(addReminder).mockResolvedValueOnce({ ok: true, whatsapp: null, id: "00000000-0000-4000-8000-000000000001", payments: [{ amount: 300, dueDate: "2026-12-15" }] });
+    vi.mocked(sendCashConfirmationFn).mockResolvedValueOnce({ sent: true });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const Caisse = Route.options.component;
+    if (!Caisse) throw new Error("Caisse component is missing");
+    const view = render(<QueryClientProvider client={queryClient}><Caisse /></QueryClientProvider>);
+    await waitFor(() => expect(view.queryAllByPlaceholderText("cash.reminderName").length).toBeGreaterThan(0));
+    const nameField = view.getAllByPlaceholderText("cash.reminderName")[0];
+    const phoneField = view.getAllByPlaceholderText("cash.reminderPhone")[0];
+    if (!nameField || !phoneField) throw new Error("Reminder fields missing");
+    fireEvent.change(nameField, { target: { value: "BEN OUMAR" } });
+    fireEvent.change(phoneField, { target: { value: "33612345678" } });
+    const form = nameField.closest("form");
+    if (!form) throw new Error("Reminder form missing");
+    const amount = form.querySelector('input[placeholder="cash.amountPlaceholder"]');
+    if (!amount) throw new Error("Amount field missing");
+    fireEvent.change(amount, { target: { value: "300" } });
+    fireEvent.change(view.getByRole("combobox", { name: "cash.remMethodCard" }), { target: { value: "cash" } });
+    const date = form.querySelector('input[type="date"]');
+    if (!date) throw new Error("First payment date missing");
+    fireEvent.change(date, { target: { value: "2026-12-15" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(sendCashConfirmationFn).toHaveBeenCalledWith({ data: { name: "BEN OUMAR", phone: "33612345678", total: 300, paid: 0, reminderId: "00000000-0000-4000-8000-000000000001" } }));
+    expect(addReminder).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ amount: 300, cash: true, dueDates: ["2026-12-15"] }) }));
+    view.unmount();
+    queryClient.clear();
+  });
   it("does not crash when the owner's cash book finishes loading", async () => {
     const errors: Error[] = [];
     class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {

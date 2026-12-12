@@ -394,7 +394,7 @@ export const correctCashDrawer = createServerFn({ method: "POST" })
 /** Vente en espèces : envoie automatiquement la confirmation WhatsApp au client. */
 export const sendCashConfirmationFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ name: z.string().trim().min(1).max(120), phone: z.string().max(30), total: z.number().positive().max(100000), paid: z.number().positive().max(100000), reminderId: z.string().uuid().optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ name: z.string().trim().min(1).max(120), phone: z.string().max(30), total: z.number().positive().max(100000), paid: z.number().min(0).max(100000), reminderId: z.string().uuid().optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { sendCashConfirmation } = await import("./whatsapp.server");

@@ -16,6 +16,17 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
+it("confirms 300 euros with zero received and the saved future payment date", async () => {
+  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("WHATSAPP_API_KEY", "test-only");
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ messages: [{ id: "future-cash-message" }] }), { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const result = await sendCashConfirmation("33612345678", "BEN OUMAR", 300, 0, [{ amount: 300, dueDate: "2026-12-15" }]);
+  expect(result.sent).toBe(true);
+  expect(fetchMock).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: expect.stringContaining('300,00 € (300,00 € — 15/12/2026)') }));
+  expect(fetchMock).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: expect.stringContaining('"text":"0,00 €"') }));
+});
+
 it("sends each saved cash instalment date and amount inside the approved template variable", async () => {
   vi.stubEnv("LOVABLE_API_KEY", "test-only");
   vi.stubEnv("WHATSAPP_API_KEY", "test-only");

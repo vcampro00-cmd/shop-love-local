@@ -346,10 +346,8 @@ function Caisse() {
           .replaceAll("{reste}", rest > 0 ? t("cash.remCashRest").replaceAll("{reste}", f(rest)) : "");
         const schedule = paymentSchedule(savedReminder?.payments ?? []);
         setCashWa(`https://wa.me/${digits}?text=${encodeURIComponent(`${msg}${schedule ? `\n${schedule}` : ""}`)}`);
-        if (paid > 0) {
-          const wa = await sendCashConf({ data: { name: remName, phone: digits, total: value, paid, ...(savedReminder ? { reminderId: savedReminder.id } : {}) } }).catch(() => ({ sent: false }));
-          if (wa.sent) toast.success(t("cash.reminderWaSent")); else toast.error(t("cash.reminderWaFailed"));
-        } else toast.success(t("cash.reminderAdd"));
+        const wa = await sendCashConf({ data: { name: remName, phone: digits, total: value, paid, ...(savedReminder ? { reminderId: savedReminder.id } : {}) } }).catch(() => ({ sent: false }));
+        if (wa.sent) toast.success(t("cash.reminderWaSent")); else toast.error(t("cash.reminderWaFailed"));
         setCashDates([]);
         setRemName(""); setRemPhone(""); setRemAmount(""); setRemPaid(""); setRemNote(""); setRemWarranty(0); setRemImei(""); setRemTimes(1);
       } catch (e) { toast.error(e instanceof Error ? e.message : t("cash.invalid")); }
