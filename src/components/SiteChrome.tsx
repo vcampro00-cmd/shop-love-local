@@ -1,12 +1,15 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ShoppingBag } from "lucide-react";
+import { LogOut, ShoppingBag } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import logo from "@/assets/vcampro-logo.png";
 import { useCart } from "@/lib/cart";
 import { useText } from "@/lib/content";
 import { useAccount } from "@/lib/auth";
 import { useLang, setLang } from "@/lib/lang";
 import { supabase } from "@/integrations/supabase/client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listReminders } from "@/lib/cash.functions";
 
 function CashLink({ label }: { label: string }) {
@@ -26,19 +29,30 @@ export function SiteHeader() {
   const lang = useLang();
   const { user, isAdmin } = useAccount();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [signingOut, setSigningOut] = useState(false);
 
   async function signOut() {
-    await supabase.auth.signOut();
-    navigate({ to: "/" });
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      await navigate({ to: "/auth", replace: true });
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
     <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-        <Link to="/" className="flex items-center">
+      <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 py-2">
+        <Link to="/" className="flex shrink-0 items-center">
           <img src={logo} alt="Vcampro" className="h-9 w-auto" />
         </Link>
-        <nav className="flex items-center gap-4 whitespace-nowrap text-sm font-medium sm:gap-5">
+        <nav className="flex min-w-0 flex-wrap items-center justify-end gap-2 whitespace-nowrap text-sm font-medium sm:gap-5">
           <Link to="/" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }} activeOptions={{ exact: true }}>{t("nav.shop")}</Link>
 
           {user ? (
@@ -47,9 +61,6 @@ export function SiteHeader() {
               {isAdmin && <Link to="/admin" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("admin.title")}</Link>}
               {isAdmin && <CashLink label={t("cash.title")} />}
               {isAdmin && <Link to="/stock" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("stock.title")}</Link>}
-              <button type="button" onClick={signOut} className="hidden text-xs text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground sm:inline">
-                {t("account.signOut")}
-              </button>
             </>
           ) : (
             <Link to="/auth" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("account.signIn")}</Link>
@@ -65,6 +76,18 @@ export function SiteHeader() {
             <span className="hidden sm:inline">{t("nav.cart")}</span>
             <span className="rounded-full bg-background/30 px-2 text-xs">{count}</span>
           </Link>
+          {user && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="outline" size="icon" aria-label={t("account.signOut")} disabled={signingOut} onClick={() => void signOut()} className="shrink-0">
+                    <LogOut />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("account.signOut")}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
         </nav>
       </div>
     </header>
