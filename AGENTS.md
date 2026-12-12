@@ -28,3 +28,4 @@
 - Order instalments share integer-cent calculations and the openOrderInstallments selector in pricing.ts; second/third paid timestamps distinguish each balance, and manual/automatic collection shares instalment-specific Stripe keys. Why: reminders and receipts must retain only unpaid balances without prematurely settling or recharging an order.
 - Manual reminder instalment collection is owner-authorized in cash.functions.ts and shares the automatic Stripe routine in payments.server.ts; expose only a capability flag to the UI. Why: retries must use stored amounts/cards and paid reminders must not be charged again.
 - Cash reminder payment identifiers include the reminder UUID. Why: paid_session_id is unique, so a shared cash marker blocks subsequent payments.
+- SiteHeader uses a left Sheet, closed by navigation and reopened by a fixed arrow. Why: the selected page stays unobstructed.

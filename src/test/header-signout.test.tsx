@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn().mockResolvedValue({ error: null }),
 }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to, onClick, "aria-label": label }: { children: React.ReactNode; to: string; onClick?: () => void; "aria-label"?: string }) => <a href={to} aria-label={label} onClick={(event) => { event.preventDefault(); onClick?.(); }}>{children}</a>,
   useNavigate: () => mocks.navigate,
 }));
 vi.mock("@/lib/cart", () => ({ useCart: () => ({ count: 0 }) }));
@@ -40,6 +40,7 @@ describe("Header sign out", () => {
       return { error: null };
     });
     const view = render(<QueryClientProvider client={client}><SiteHeader /></QueryClientProvider>);
+    fireEvent.click(view.getByRole("button", { name: "nav.openMenu" }));
     fireEvent.click(view.getByRole("button", { name: "account.signOut" }));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth", replace: true }));
     expect(cancel).toHaveBeenCalledOnce();
@@ -53,7 +54,22 @@ describe("Header sign out", () => {
     mocks.account.user = null;
     const client = new QueryClient();
     const view = render(<QueryClientProvider client={client}><SiteHeader /></QueryClientProvider>);
+    fireEvent.click(view.getByRole("button", { name: "nav.openMenu" }));
     expect(view.queryByRole("button", { name: "account.signOut" })).toBeNull();
+    view.unmount();
+    client.clear();
+  });
+  it.each(["nav.shop", "account.menu", "admin.title", "cash.title", "stock.title", "nav.cart"])("hides the menu after choosing %s and opens it again with the arrow", async (label) => {
+    mocks.account.isAdmin = true;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(<QueryClientProvider client={client}><SiteHeader /></QueryClientProvider>);
+    expect(view.queryByRole("navigation")).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "nav.openMenu" }));
+    expect(view.getByRole("navigation")).toBeTruthy();
+    fireEvent.click(view.getByRole("link", { name: label }));
+    await waitFor(() => expect(view.queryByRole("navigation")).toBeNull());
+    fireEvent.click(view.getByRole("button", { name: "nav.openMenu" }));
+    expect(view.getByRole("navigation")).toBeTruthy();
     view.unmount();
     client.clear();
   });

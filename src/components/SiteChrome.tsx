@@ -1,7 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogOut, ShoppingBag } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, ShoppingBag } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import logo from "@/assets/vcampro-logo.png";
 import { useCart } from "@/lib/cart";
@@ -12,11 +13,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listReminders } from "@/lib/cash.functions";
 
-function CashLink({ label }: { label: string }) {
+function CashLink({ label, onNavigate }: { label: string; onNavigate: () => void }) {
   const { data = [] } = useQuery({ queryKey: ["reminders"], queryFn: () => listReminders(), retry: false });
   const failed = data.filter((r) => r.failed).length;
   return (
-    <Link to="/caisse" className={failed ? "relative font-semibold text-destructive" : "text-muted-foreground hover:text-foreground"} activeProps={failed ? {} : { className: "text-foreground" }}>
+    <Link to="/caisse" onClick={onNavigate} className={failed ? "relative font-semibold text-destructive" : "text-muted-foreground hover:text-foreground"} activeProps={failed ? {} : { className: "text-foreground" }}>
       {label}
       {failed > 0 && <span className="ml-1 rounded-full bg-destructive px-1.5 py-0.5 text-xs text-destructive-foreground">{failed}</span>}
     </Link>
@@ -31,6 +32,8 @@ export function SiteHeader() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => setMenuOpen(false);
 
   async function signOut() {
     if (signingOut) return;
@@ -40,6 +43,7 @@ export function SiteHeader() {
       queryClient.clear();
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+      closeMenu();
       await navigate({ to: "/auth", replace: true });
     } finally {
       setSigningOut(false);
@@ -47,34 +51,45 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto grid min-h-16 max-w-6xl grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-4 py-3 lg:flex lg:items-center lg:justify-between">
-        <Link to="/" className="flex shrink-0 items-center">
+    <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+      <SheetTrigger asChild>
+        <Button type="button" variant="outline" aria-label={t("nav.openMenu")} className="fixed left-0 top-4 z-40 h-12 w-9 rounded-l-none border-primary bg-background text-primary shadow-glow">
+          <ChevronRight className="size-5" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left" aria-describedby={undefined} className="flex w-[min(20rem,calc(100vw-2.5rem))] flex-col gap-6 overflow-y-auto border-border p-5 [&>button]:hidden motion-reduce:animate-none motion-reduce:transition-none">
+        <SheetTitle className="sr-only">{t("nav.menu")}</SheetTitle>
+        <div className="flex items-center justify-between gap-3">
+        <Link to="/" onClick={closeMenu} className="flex min-w-0 items-center">
           <img src={logo} alt="Vcampro" className="h-9 w-auto" />
         </Link>
-        <nav className="flex min-w-0 flex-col items-stretch gap-3 text-sm font-medium lg:flex-row lg:items-center lg:gap-5">
-          <div className="flex min-w-0 flex-col gap-1.5 [&>a]:rounded-lg [&>a]:border [&>a]:border-border [&>a]:px-3 [&>a]:py-2 lg:flex-row lg:items-center lg:gap-5 lg:[&>a]:border-0 lg:[&>a]:p-0">
-          <Link to="/" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }} activeOptions={{ exact: true }}>{t("nav.shop")}</Link>
+        <SheetClose asChild>
+          <Button type="button" variant="outline" size="icon" aria-label={t("nav.closeMenu")} className="shrink-0 text-primary"><ChevronLeft /></Button>
+        </SheetClose>
+        </div>
+        <nav aria-label={t("nav.menu")} className="flex min-w-0 flex-col items-stretch gap-6 text-sm font-medium">
+          <div className="flex min-w-0 flex-col gap-2 [&>a]:rounded-lg [&>a]:border [&>a]:border-border [&>a]:px-3 [&>a]:py-3">
+          <Link to="/" onClick={closeMenu} className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }} activeOptions={{ exact: true }}>{t("nav.shop")}</Link>
 
           {user ? (
             <>
-              <Link to="/mes-commandes" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("account.menu")}</Link>
-              {isAdmin && <Link to="/admin" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("admin.title")}</Link>}
-              {isAdmin && <CashLink label={t("cash.title")} />}
-              {isAdmin && <Link to="/stock" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("stock.title")}</Link>}
+              <Link to="/mes-commandes" onClick={closeMenu} className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("account.menu")}</Link>
+              {isAdmin && <Link to="/admin" onClick={closeMenu} className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("admin.title")}</Link>}
+              {isAdmin && <CashLink label={t("cash.title")} onNavigate={closeMenu} />}
+              {isAdmin && <Link to="/stock" onClick={closeMenu} className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("stock.title")}</Link>}
             </>
           ) : (
-            <Link to="/auth" className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("account.signIn")}</Link>
+            <Link to="/auth" onClick={closeMenu} className="text-muted-foreground hover:text-foreground" activeProps={{ className: "text-foreground" }}>{t("account.signIn")}</Link>
           )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 lg:flex-nowrap lg:gap-5">
+          <div className="flex flex-wrap items-center justify-start gap-2">
           <div className="flex items-center rounded-full border px-1 py-0.5 text-[11px] font-semibold">
             <button type="button" onClick={() => setLang("fr")} className={`rounded-full px-2 py-1 ${lang === "fr" ? "bg-brand text-primary-foreground" : "text-muted-foreground"}`}>FR</button>
             <button type="button" onClick={() => setLang("pt")} className={`rounded-full px-2 py-1 ${lang === "pt" ? "bg-brand text-primary-foreground" : "text-muted-foreground"}`}>PT-BR</button>
           </div>
 
-          <Link to="/carrinho" className="relative flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-primary-foreground shadow-glow">
+          <Link to="/carrinho" onClick={closeMenu} aria-label={t("nav.cart")} className="relative flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-primary-foreground shadow-glow">
             <ShoppingBag className="h-4 w-4" />
             <span className="hidden sm:inline">{t("nav.cart")}</span>
             <span className="rounded-full bg-background/30 px-2 text-xs">{count}</span>
@@ -93,8 +108,8 @@ export function SiteHeader() {
           )}
           </div>
         </nav>
-      </div>
-    </header>
+      </SheetContent>
+    </Sheet>
   );
 }
 

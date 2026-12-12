@@ -154,6 +154,9 @@ export const DEFAULTS_PT: Record<string, string> = {
   "nav.shop": "Loja",
   "nav.how": "Como funciona",
   "nav.cart": "Carrinho",
+  "nav.menu": "Menu",
+  "nav.openMenu": "Abrir menu",
+  "nav.closeMenu": "Esconder menu",
   "footer.line1": "© Vcampro — Compre online e receba em casa.",
   "footer.line2": "Assinatura do aplicativo: 20 € por semana.",
 
