@@ -637,7 +637,17 @@ function Caisse() {
                     {r.cash && <span className="ml-2 rounded-full bg-success/20 px-2 py-0.5 text-xs font-semibold text-success">{t("cash.reminderCashBadge")}</span>}
                     {r.failed && <span className="ml-2 rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground">ÉCHEC</span>}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">{r.phone ? `+${r.phone}` : ""}{r.dueDate ? ` · ${t("cash.reminderDate")} : ${formatDueDate(r.dueDate)}` : ""}{r.note ? ` · ${r.note}` : ""}</p>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {r.phone && <span className="shrink-0">+{r.phone}</span>}
+                    {whatsappDigits(r.phone) && (
+                      <Button asChild type="button" size="icon" variant="outline" className="shrink-0 text-primary">
+                        <a href={`https://wa.me/${whatsappDigits(r.phone)}`} target="_blank" rel="noopener noreferrer" aria-label={`${t("cash.reminderOpenChat")} — ${r.name}`} title={t("cash.reminderOpenChat")}>
+                          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      </Button>
+                    )}
+                    <p className="min-w-0 truncate">{r.dueDate ? `${t("cash.reminderDate")} : ${formatDueDate(r.dueDate)}` : ""}{r.note ? ` · ${r.note}` : ""}</p>
+                  </div>
                   {r.fromOrder && !r.paid && <ReminderSecondDate key={`${r.id}-${r.dueDate}`} id={r.orderId ?? r.id} dueDate={r.dueDate} installment={r.installment ?? 2} />}
                 </div>
                 {canChargeReminder(r) && (

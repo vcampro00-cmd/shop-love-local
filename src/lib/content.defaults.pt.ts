@@ -380,6 +380,7 @@ export const DEFAULTS_PT: Record<string, string> = {
   "cash.reminderPaidConfirm": "Confirmar: o cliente pagou este lembrete em dinheiro?",
   "cash.reminderPaidDone": "Lembrete marcado como pago.",
   "cash.reminderSend": "Enviar no WhatsApp",
+  "cash.reminderOpenChat": "Abrir conversa no WhatsApp",
   "cash.reminderEmpty": "Nenhum lembrete salvo.",
   "cash.reminderMessage": "Olá {nom}, um lembrete do seu pagamento de {montant} € previsto para {date}. Você pode pagar por cartão aqui: {lien}",
   "cash.reminderLinkError": "O link de pagamento não pôde ser criado.",

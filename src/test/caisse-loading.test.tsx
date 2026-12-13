@@ -22,10 +22,29 @@ vi.mock("@/lib/cash.functions", () => Object.fromEntries([
   "correctCashDrawer", "sendCashConfirmationFn",
 ].map((name) => [name, vi.fn().mockResolvedValue([])])));
 
-import { addReminder, getCashBook, sendCashConfirmationFn } from "@/lib/cash.functions";
+import { addReminder, getCashBook, listReminders, sendCashConfirmationFn } from "@/lib/cash.functions";
 import { Route } from "@/routes/_authenticated/caisse";
 
 describe("Caisse loading", () => {
+  it("opens WhatsApp conversations without prefilled messages for cash, card and site reminders", async () => {
+    vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
+    vi.mocked(listReminders).mockResolvedValueOnce([
+      { id: "cash-chat", name: "Cash client", phone: "+33 6 12 34 56 78", amount: 100, note: "", dueDate: null, paymentLink: null, createdAt: "2026-12-13", cash: true },
+      { id: "card-chat", name: "Card client", phone: "0033612345679", amount: 100, note: "", dueDate: null, paymentLink: null, createdAt: "2026-12-13" },
+      { id: "order-chat", name: "Site client", phone: "0612345680", amount: 100, note: "", dueDate: null, paymentLink: null, createdAt: "2026-12-13", fromOrder: true },
+    ]);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const Caisse = Route.options.component;
+    if (!Caisse) throw new Error("Caisse component is missing");
+    const view = render(<QueryClientProvider client={queryClient}><Caisse /></QueryClientProvider>);
+    for (const [name, phone] of [["Cash client", "33612345678"], ["Card client", "33612345679"], ["Site client", "33612345680"]]) {
+      const link = await view.findByRole("link", { name: `cash.reminderOpenChat — ${name}` });
+      expect(link.getAttribute("href")).toBe(`https://wa.me/${phone}`);
+      expect(link.getAttribute("target")).toBe("_blank");
+    }
+    view.unmount();
+    queryClient.clear();
+  });
   it("sends a cash schedule immediately with zero received and a future first payment", async () => {
     vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
     vi.mocked(addReminder).mockResolvedValueOnce({ ok: true, whatsapp: null, id: "00000000-0000-4000-8000-000000000001", payments: [{ amount: 300, dueDate: "2026-12-15" }] });
