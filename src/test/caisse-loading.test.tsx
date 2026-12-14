@@ -32,13 +32,26 @@ vi.mock("@/lib/cash.functions", () => Object.fromEntries([
   "deleteExpense", "deleteReminder", "cancelReminder", "chargeReminderNow",
   "listCancelledReminders", "getCashBook", "listReminders", "listWarranties",
   "markReminderPaid", "cashReminderToCard", "setWarrantyImei", "setCashDrawer", "payDebt",
-  "correctCashDrawer", "sendCashConfirmationFn", "setReminderPhone",
+  "correctCashDrawer", "sendCashConfirmationFn", "setReminderPhone", "setReminderAmount",
 ].map((name) => [name, vi.fn().mockResolvedValue([])])));
 
-import { addReminder, getCashBook, listReminders, sendCashConfirmationFn, setReminderPhone } from "@/lib/cash.functions";
+import { addReminder, getCashBook, listReminders, sendCashConfirmationFn, setReminderPhone, setReminderAmount } from "@/lib/cash.functions";
 import { Route } from "@/routes/_authenticated/caisse";
 
 describe("Caisse loading", () => {
+  it("edits only the selected manual reminder amount", async () => {
+    vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
+    vi.mocked(listReminders).mockResolvedValue([{ id: "p1", name: "Amount client", phone: "33612345678", amount: 100, note: "", dueDate: null, paymentLink: null, createdAt: "2026-12-14", cash: true }]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const Caisse = Route.options.component;
+    if (!Caisse) throw new Error("Missing component");
+    const view = render(<QueryClientProvider client={qc}><Caisse /></QueryClientProvider>);
+    fireEvent.click(await view.findByRole("button", { name: "cash.reminderEditAmount — Amount client" }));
+    fireEvent.change(view.getByRole("textbox", { name: "cash.reminderEditAmount — Amount client" }), { target: { value: "125,50" } });
+    fireEvent.click(view.getByRole("button", { name: "cash.reminderAmountSave" }));
+    await waitFor(() => expect(setReminderAmount).toHaveBeenCalledWith({ data: { id: "p1", amount: 125.5 } }));
+    view.unmount(); qc.clear(); vi.mocked(listReminders).mockReset().mockResolvedValue([]);
+  });
   it("corrects one reminder's number, then offers the same change for the other open instalments", async () => {
     vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
     vi.mocked(listReminders).mockResolvedValue([

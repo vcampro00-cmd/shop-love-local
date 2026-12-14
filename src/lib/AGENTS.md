@@ -1,0 +1,2 @@
+## Reminder amounts
+- Reminder amount edits target only unpaid manual reminders; the database trigger adjusts shared totals, and checkout reserves the amount before creating a Stripe session. Why: a correction must not rewrite received money or an initiated card payment.

@@ -335,6 +335,19 @@ export const setReminderPhone = createServerFn({ method: "POST" })
     return { ok: true, updated: updated.length };
   });
 
+export const setReminderAmount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), amount: z.number().finite().positive().max(1_000_000).refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 0.000001) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { data: updated, error } = await context.supabase.from("payment_reminders")
+      .update({ amount: data.amount }).eq("id", data.id)
+      .is("paid_session_id", null).is("cancelled_at", null).is("checkout_started_at", null)
+      .eq("warranty_only", false).select("id");
+    if (error || !updated?.length) throw new Error("Modification impossible : paiement payé, annulé ou déjà démarré par carte.");
+    return { ok: true };
+  });
+
 export const cancelReminder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))

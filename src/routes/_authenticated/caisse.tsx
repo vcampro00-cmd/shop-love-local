@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { cancelSecondPayment, chargeSecondPaymentNow, setOrderPhone, setSecondChargeDate } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Check, Download, MessageCircle, Pencil, Trash2, X } from "lucide-react";
 import { addEmployee, addExpense, addReminder, addWarranty, deleteEmployee, deleteExpense, deleteReminder, cancelReminder, chargeReminderNow, listCancelledReminders, getCashBook, listReminders, listWarranties, markReminderPaid, cashReminderToCard, setWarrantyImei } from "@/lib/cash.functions";
-import { setCashDrawer, payDebt, correctCashDrawer, sendCashConfirmationFn, setReminderPhone } from "@/lib/cash.functions";
+import { setCashDrawer, payDebt, correctCashDrawer, sendCashConfirmationFn, setReminderPhone, setReminderAmount } from "@/lib/cash.functions";
 import { canChargeReminder, purchaseDebts, cashInDrawer, availableMonths, employeeTotals, filterBookByMonth, filterReminders, formatDueDate, monthOf, normalizeBook, reminderMessage, remindersSharingPhone, stripeFee, summarizeCash, todayParis, whatsappDigits, type CashBook, type CashEntry, type Reminder } from "@/lib/cash";
 import { brl } from "@/lib/products";
 import { useText } from "@/lib/content";
@@ -110,6 +110,36 @@ function ReminderPhone({ r, reminders, children }: { r: Reminder; reminders: Rem
       )}
     </>
   );
+}
+
+function ReminderAmount({ r }: { r: Reminder }) {
+  const t = useText();
+  const qc = useQueryClient();
+  const save = useServerFn(setReminderAmount);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const mutation = useMutation({
+    mutationFn: (variables: { data: { id: string; amount: number } }) => save(variables),
+    onSuccess: async () => {
+      setEditing(false);
+      toast.success(t("cash.reminderAmountSaved"));
+      await qc.invalidateQueries({ queryKey: ["reminders"] });
+    },
+    onError: () => toast.error(t("cash.reminderAmountBlocked")),
+  });
+  if (r.paid || r.fromOrder) return null;
+  const label = `${t("cash.reminderEditAmount")} — ${r.name}`;
+  return <div className="mt-1 flex flex-wrap items-center gap-2">
+    {editing ? <>
+      <Input autoFocus inputMode="decimal" aria-label={label} value={value} onChange={(e) => setValue(e.target.value)} className="h-9 w-32" />
+      <Button type="button" size="sm" disabled={mutation.isPending} onClick={() => {
+        const amount = Number(value.trim().replace(",", "."));
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000 || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) { toast.error(t("cash.reminderAmountInvalid")); return; }
+        mutation.mutate({ data: { id: r.id, amount } });
+      }}>{t("cash.reminderAmountSave")}</Button>
+      <Button type="button" size="icon" variant="outline" disabled={mutation.isPending} aria-label={t("cash.reminderPhoneCancel")} onClick={() => setEditing(false)}><X className="h-4 w-4" /></Button>
+    </> : <Button type="button" size="sm" variant="outline" aria-label={label} onClick={() => { setValue(String(r.amount)); setEditing(true); }}><Pencil className="h-4 w-4" />{t("cash.reminderEditAmount")}</Button>}
+  </div>;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -723,6 +753,7 @@ function Caisse() {
                     {r.cash && <span className="ml-2 rounded-full bg-success/20 px-2 py-0.5 text-xs font-semibold text-success">{t("cash.reminderCashBadge")}</span>}
                     {r.failed && <span className="ml-2 rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground">ÉCHEC</span>}
                   </p>
+                  <ReminderAmount r={r} />
                   <ReminderPhone r={r} reminders={reminders}>
                     {whatsappDigits(r.phone) && (
                       <Button asChild type="button" size="icon" variant="outline" className="shrink-0 text-primary">

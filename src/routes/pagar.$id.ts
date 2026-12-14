@@ -63,6 +63,11 @@ async function checkout(request: Request, row: { id: string; name: string; amoun
   const label = multi
     ? `Paiement 1/${row.installments} (total ${eur(Number(row.group_total ?? row.amount))}, suite prélevée automatiquement) — ${row.name}`
     : `Paiement convenu — ${row.name}`;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: reserved, error: reserveError } = await supabaseAdmin.from("payment_reminders")
+    .update({ checkout_started_at: new Date().toISOString() }).eq("id", row.id).eq("amount", row.amount)
+    .is("paid_session_id", null).is("cancelled_at", null).select("id");
+  if (reserveError || !reserved?.length) return new Response("Le paiement a changé. Rouvrez le lien.", { status: 409 });
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(Number(row.amount) * 100), product_data: { name: label } } }],

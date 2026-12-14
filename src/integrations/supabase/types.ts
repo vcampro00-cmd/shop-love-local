@@ -261,6 +261,7 @@ export type Database = {
           cancelled_at: string | null
           cash: boolean
           charge_error: string | null
+          checkout_started_at: string | null
           contract_accepted_at: string | null
           contract_lang: string
           created_at: string
@@ -294,6 +295,7 @@ export type Database = {
           cancelled_at?: string | null
           cash?: boolean
           charge_error?: string | null
+          checkout_started_at?: string | null
           contract_accepted_at?: string | null
           contract_lang?: string
           created_at?: string
@@ -326,6 +328,7 @@ export type Database = {
           cancelled_at?: string | null
           cash?: boolean
           charge_error?: string | null
+          checkout_started_at?: string | null
           contract_accepted_at?: string | null
           contract_lang?: string
           created_at?: string
