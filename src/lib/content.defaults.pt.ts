@@ -359,6 +359,7 @@ export const DEFAULTS_PT: Record<string, string> = {
   "cash.reminderNote": "Detalhe (opcional)",
   "cash.remFilterAll": "Tudo",
   "cash.remFilterToday": "Hoje",
+  "cash.remFilterOverdue": "Em atraso",
   "cash.reminderDate": "Data do pagamento",
   "cash.reminderTimes": "vezes",
   "cash.reminderAdd": "Adicionar o lembrete",

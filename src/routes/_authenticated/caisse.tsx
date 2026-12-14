@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Check, Download, MessageCircle, Trash2 } from "lucide-react";
 import { addEmployee, addExpense, addReminder, addWarranty, deleteEmployee, deleteExpense, deleteReminder, cancelReminder, chargeReminderNow, listCancelledReminders, getCashBook, listReminders, listWarranties, markReminderPaid, cashReminderToCard, setWarrantyImei } from "@/lib/cash.functions";
 import { setCashDrawer, payDebt, correctCashDrawer, sendCashConfirmationFn } from "@/lib/cash.functions";
-import { canChargeReminder, purchaseDebts, cashInDrawer, availableMonths, employeeTotals, filterBookByMonth, formatDueDate, monthOf, normalizeBook, reminderMessage, stripeFee, summarizeCash, todayParis, whatsappDigits, type CashBook, type CashEntry } from "@/lib/cash";
+import { canChargeReminder, purchaseDebts, cashInDrawer, availableMonths, employeeTotals, filterBookByMonth, filterReminders, formatDueDate, monthOf, normalizeBook, reminderMessage, stripeFee, summarizeCash, todayParis, whatsappDigits, type CashBook, type CashEntry } from "@/lib/cash";
 import { brl } from "@/lib/products";
 import { useText } from "@/lib/content";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { paymentSchedule } from "@/lib/payment-schedule";
 
 export const Route = createFileRoute("/_authenticated/caisse")({
+  validateSearch: (search: Record<string, unknown>): { rappels?: string } =>
+    typeof search["rappels"] === "string" ? { rappels: search["rappels"] } : {},
   staticData: { sitemap: false },
   head: () => ({
     meta: [
@@ -208,7 +210,10 @@ function Caisse() {
   const [remPhone, setRemPhone] = useState("");
   const [remAmount, setRemAmount] = useState("");
   const [remNote, setRemNote] = useState("");
-  const [remFilter, setRemFilter] = useState<"all" | "today">("all");
+  const { rappels } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const remFilter = rappels === "today" || rappels === "overdue" ? rappels : "all";
+  const setRemFilter = (value: string) => navigate({ search: (prev) => ({ ...prev, rappels: value }), replace: true, resetScroll: false });
   const [remDate, setRemDate] = useState(today());
   const [remTimes, setRemTimes] = useState(1);
   const [remLang, setRemLang] = useState<"fr" | "pt">("fr");
@@ -620,14 +625,15 @@ function Caisse() {
         )}
         <Input className="mt-3" placeholder={t("cash.reminderNote")} value={remNote} onChange={(e) => setRemNote(e.target.value)} maxLength={300} />
         {reminders.length > 0 && (
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <Button type="button" size="sm" variant={remFilter === "all" ? "default" : "outline"} onClick={() => setRemFilter("all")}>{t("cash.remFilterAll")}</Button>
             <Button type="button" size="sm" variant={remFilter === "today" ? "default" : "outline"} onClick={() => setRemFilter("today")}>{t("cash.remFilterToday")}</Button>
+            <Button type="button" size="sm" variant={remFilter === "overdue" ? "default" : "outline"} onClick={() => setRemFilter("overdue")}>{t("cash.remFilterOverdue")}</Button>
           </div>
         )}
         {reminders.length > 0 && (
           <ul className="mt-3 divide-y divide-border">
-            {(remFilter === "today" ? reminders.filter((r) => r.dueDate === new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date())) : reminders).map((r) => (
+            {filterReminders(reminders, remFilter).map((r) => (
               <li key={r.id} className={`flex flex-wrap items-center justify-between gap-3 py-2 text-sm ${r.failed ? "rounded-lg border border-destructive bg-destructive/15 px-2" : ""}`}>
                 <div className="min-w-0">
                   <p className="truncate font-medium">

@@ -2,11 +2,24 @@ import { Component, useCallback, type ReactNode } from "react";
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import type { CashBook } from "@/lib/cash";
+import { todayParis, type CashBook } from "@/lib/cash";
 
-vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: object) => ({ options }),
-}));
+vi.mock("@tanstack/react-router", async () => {
+  const { useState } = await import("react");
+  type Search = { rappels?: string };
+  let update: (fn: (prev: Search) => Search) => void;
+  return {
+    createFileRoute: () => (options: object) => ({
+      options,
+      useSearch: () => {
+        const [search, setSearch] = useState<Search>({});
+        update = setSearch;
+        return search;
+      },
+      useNavigate: () => ({ search }: { search: (prev: Search) => Search }) => update(search),
+    }),
+  };
+});
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: (...args: unknown[]) => unknown) => useCallback(fn, [fn]),
 }));
@@ -26,6 +39,31 @@ import { addReminder, getCashBook, listReminders, sendCashConfirmationFn } from 
 import { Route } from "@/routes/_authenticated/caisse";
 
 describe("Caisse loading", () => {
+  it("switches between overdue, today and all reminders using the filter buttons", async () => {
+    vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
+    vi.mocked(listReminders).mockResolvedValueOnce([
+      { id: "late", name: "Late client", phone: "33612345678", amount: 100, note: "", dueDate: "2000-01-01", paymentLink: null, createdAt: "2000-01-01" },
+      { id: "today", name: "Today client", phone: "33612345679", amount: 100, note: "", dueDate: todayParis(), paymentLink: null, createdAt: "2000-01-01" },
+      { id: "future", name: "Future client", phone: "33612345680", amount: 100, note: "", dueDate: "2099-01-01", paymentLink: null, createdAt: "2000-01-01" },
+    ]);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const Caisse = Route.options.component;
+    if (!Caisse) throw new Error("Caisse component is missing");
+    const view = render(<QueryClientProvider client={queryClient}><Caisse /></QueryClientProvider>);
+    await view.findByRole("link", { name: "cash.reminderOpenChat — Future client" });
+    fireEvent.click(view.getByRole("button", { name: "cash.remFilterOverdue" }));
+    expect(view.getByRole("link", { name: "cash.reminderOpenChat — Late client" })).toBeInTheDocument();
+    expect(view.queryByRole("link", { name: "cash.reminderOpenChat — Today client" })).toBeNull();
+    expect(view.queryByRole("link", { name: "cash.reminderOpenChat — Future client" })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "cash.remFilterToday" }));
+    expect(view.getByRole("link", { name: "cash.reminderOpenChat — Today client" })).toBeInTheDocument();
+    expect(view.queryByRole("link", { name: "cash.reminderOpenChat — Late client" })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "cash.remFilterAll" }));
+    expect(view.getByRole("link", { name: "cash.reminderOpenChat — Late client" })).toBeInTheDocument();
+    expect(view.getByRole("link", { name: "cash.reminderOpenChat — Future client" })).toBeInTheDocument();
+    view.unmount();
+    queryClient.clear();
+  });
   it("opens WhatsApp conversations without prefilled messages for cash, card and site reminders", async () => {
     vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
     vi.mocked(listReminders).mockResolvedValueOnce([

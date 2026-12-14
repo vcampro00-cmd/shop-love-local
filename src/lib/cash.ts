@@ -64,6 +64,12 @@ export function todayParis(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
+export function filterReminders<T extends Pick<Reminder, "dueDate" | "paid">>(reminders: T[], filter: string, date = todayParis()): T[] {
+  if (filter === "today") return reminders.filter((r) => r.dueDate === date);
+  if (filter === "overdue") return reminders.filter((r) => !r.paid && !!r.dueDate && r.dueDate < date);
+  return reminders;
+}
+
 /** Date "YYYY-MM-DD" affichée en français (ex. : 20/10/2026). */
 export function formatDueDate(date: string | null | undefined): string {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
