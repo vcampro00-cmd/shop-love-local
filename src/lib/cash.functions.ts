@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { type CashBook, type CashEntry, type Reminder } from "@/lib/cash";
+import { whatsappDigits, type CashBook, type CashEntry, type Reminder } from "@/lib/cash";
 import { createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
 import { openOrderInstallments } from "@/lib/pricing";
 
@@ -317,6 +317,22 @@ export const cashReminderToCard = createServerFn({ method: "POST" })
       .select("id");
     if (error || !updated?.length) throw new Error("Ce rappel ne peut pas passer en paiement par carte.");
     return { ok: true };
+  });
+
+/** Le propriétaire corrige le numéro WhatsApp d'un ou plusieurs rappels encore ouverts (jamais les payés ni les annulés). */
+export const setReminderPhone = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ ids: z.array(z.string().uuid()).min(1).max(100), phone: z.string().trim().min(6).max(25) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const phone = whatsappDigits(data.phone);
+    if (phone.length < 8 || phone.length > 15) throw new Error("Téléphone invalide.");
+    const { data: updated, error } = await context.supabase.from("payment_reminders")
+      .update({ phone })
+      .in("id", data.ids).is("paid_session_id", null).is("cancelled_at", null)
+      .select("id");
+    if (error || !updated?.length) throw new Error("Le numéro n'a pas pu être enregistré.");
+    return { ok: true, updated: updated.length };
   });
 
 export const cancelReminder = createServerFn({ method: "POST" })

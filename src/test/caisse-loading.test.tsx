@@ -25,20 +25,42 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/lib/content", () => ({ useText: () => (key: string) => key }));
 vi.mock("@/lib/orders.functions", () => ({
-  cancelSecondPayment: vi.fn(), chargeSecondPaymentNow: vi.fn(), setSecondChargeDate: vi.fn(),
+  cancelSecondPayment: vi.fn(), chargeSecondPaymentNow: vi.fn(), setSecondChargeDate: vi.fn(), setOrderPhone: vi.fn().mockResolvedValue({ ok: true }),
 }));
 vi.mock("@/lib/cash.functions", () => Object.fromEntries([
   "addEmployee", "addExpense", "addReminder", "addWarranty", "deleteEmployee",
   "deleteExpense", "deleteReminder", "cancelReminder", "chargeReminderNow",
   "listCancelledReminders", "getCashBook", "listReminders", "listWarranties",
   "markReminderPaid", "cashReminderToCard", "setWarrantyImei", "setCashDrawer", "payDebt",
-  "correctCashDrawer", "sendCashConfirmationFn",
+  "correctCashDrawer", "sendCashConfirmationFn", "setReminderPhone",
 ].map((name) => [name, vi.fn().mockResolvedValue([])])));
 
-import { addReminder, getCashBook, listReminders, sendCashConfirmationFn } from "@/lib/cash.functions";
+import { addReminder, getCashBook, listReminders, sendCashConfirmationFn, setReminderPhone } from "@/lib/cash.functions";
 import { Route } from "@/routes/_authenticated/caisse";
 
 describe("Caisse loading", () => {
+  it("corrects one reminder's number, then offers the same change for the other open instalments", async () => {
+    vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
+    vi.mocked(listReminders).mockResolvedValue([
+      { id: "p1", name: "Wrong one", phone: "33612345678", amount: 100, note: "", dueDate: "2099-01-01", paymentLink: null, createdAt: "2026-12-13", cash: true },
+      { id: "p2", name: "Wrong two", phone: "33612345678", amount: 100, note: "", dueDate: "2099-01-08", paymentLink: null, createdAt: "2026-12-13", cash: true },
+      { id: "x", name: "Someone else", phone: "33699999999", amount: 100, note: "", dueDate: "2099-01-08", paymentLink: null, createdAt: "2026-12-13" },
+    ]);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const Caisse = Route.options.component;
+    if (!Caisse) throw new Error("Caisse component is missing");
+    const view = render(<QueryClientProvider client={queryClient}><Caisse /></QueryClientProvider>);
+    fireEvent.click(await view.findByRole("button", { name: "cash.reminderEditPhone — Wrong one" }));
+    fireEvent.change(view.getByRole("textbox", { name: "cash.reminderEditPhone — Wrong one" }), { target: { value: "+33 6 11 22 33 44" } });
+    fireEvent.click(view.getByRole("button", { name: "cash.reminderPhoneSave" }));
+    await waitFor(() => expect(setReminderPhone).toHaveBeenCalledWith({ data: { ids: ["p1"], phone: "33611223344" } }));
+    fireEvent.click(await view.findByRole("button", { name: "cash.reminderPhoneOthersYes" }));
+    await waitFor(() => expect(setReminderPhone).toHaveBeenLastCalledWith({ data: { ids: ["p2"], phone: "33611223344" } }));
+    expect(setReminderPhone).toHaveBeenCalledTimes(2);
+    vi.mocked(listReminders).mockReset().mockResolvedValue([]);
+    view.unmount();
+    queryClient.clear();
+  });
   it("switches between overdue, today and all reminders using the filter buttons", async () => {
     vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
     vi.mocked(listReminders).mockResolvedValueOnce([

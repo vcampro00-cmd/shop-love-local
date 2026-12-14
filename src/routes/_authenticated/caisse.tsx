@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { cancelSecondPayment, chargeSecondPaymentNow, setSecondChargeDate } from "@/lib/orders.functions";
+import { cancelSecondPayment, chargeSecondPaymentNow, setOrderPhone, setSecondChargeDate } from "@/lib/orders.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, Download, MessageCircle, Trash2 } from "lucide-react";
+import { Check, Download, MessageCircle, Pencil, Trash2, X } from "lucide-react";
 import { addEmployee, addExpense, addReminder, addWarranty, deleteEmployee, deleteExpense, deleteReminder, cancelReminder, chargeReminderNow, listCancelledReminders, getCashBook, listReminders, listWarranties, markReminderPaid, cashReminderToCard, setWarrantyImei } from "@/lib/cash.functions";
-import { setCashDrawer, payDebt, correctCashDrawer, sendCashConfirmationFn } from "@/lib/cash.functions";
-import { canChargeReminder, purchaseDebts, cashInDrawer, availableMonths, employeeTotals, filterBookByMonth, filterReminders, formatDueDate, monthOf, normalizeBook, reminderMessage, stripeFee, summarizeCash, todayParis, whatsappDigits, type CashBook, type CashEntry } from "@/lib/cash";
+import { setCashDrawer, payDebt, correctCashDrawer, sendCashConfirmationFn, setReminderPhone } from "@/lib/cash.functions";
+import { canChargeReminder, purchaseDebts, cashInDrawer, availableMonths, employeeTotals, filterBookByMonth, filterReminders, formatDueDate, monthOf, normalizeBook, reminderMessage, remindersSharingPhone, stripeFee, summarizeCash, todayParis, whatsappDigits, type CashBook, type CashEntry, type Reminder } from "@/lib/cash";
 import { brl } from "@/lib/products";
 import { useText } from "@/lib/content";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,86 @@ export const Route = createFileRoute("/_authenticated/caisse")({
   }),
   component: Caisse,
 });
+
+/** Numéro du rappel, modifiable sur place ; propose ensuite la même correction aux autres échéances ouvertes du même numéro. */
+function ReminderPhone({ r, reminders, children }: { r: Reminder; reminders: Reminder[]; children: React.ReactNode }) {
+  const t = useText();
+  const qc = useQueryClient();
+  const saveRem = useServerFn(setReminderPhone);
+  const saveOrder = useServerFn(setOrderPhone);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [others, setOthers] = useState<{ phone: string; list: Reminder[] } | null>(null);
+  const shown = whatsappDigits(r.phone);
+
+  async function save() {
+    const digits = whatsappDigits(value);
+    if (digits.length < 8 || digits.length > 15) { toast.error(t("cash.reminderPhoneInvalid")); return; }
+    if (digits === shown) { setEditing(false); return; }
+    const sharing = remindersSharingPhone(reminders, r);
+    setBusy(true);
+    try {
+      if (r.fromOrder) await saveOrder({ data: { id: r.orderId ?? r.id, phone: `+${digits}` } });
+      else await saveRem({ data: { ids: [r.id], phone: digits } });
+      toast.success(t("cash.reminderPhoneSaved"));
+      setEditing(false);
+      setOthers(sharing.length > 0 ? { phone: digits, list: sharing } : null);
+      await qc.invalidateQueries({ queryKey: ["reminders"] });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
+    setBusy(false);
+  }
+
+  async function applyOthers() {
+    if (!others) return;
+    setBusy(true);
+    try {
+      const manual = others.list.filter((x) => !x.fromOrder).map((x) => x.id);
+      const orders = [...new Set(others.list.filter((x) => x.fromOrder).map((x) => x.orderId ?? x.id))];
+      if (manual.length > 0) await saveRem({ data: { ids: manual, phone: others.phone } });
+      for (const id of orders) await saveOrder({ data: { id, phone: `+${others.phone}` } });
+      toast.success(t("cash.reminderPhoneSaved"));
+      setOthers(null);
+      await qc.invalidateQueries({ queryKey: ["reminders"] });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {editing ? (
+          <>
+            <Input autoFocus inputMode="tel" aria-label={`${t("cash.reminderEditPhone")} — ${r.name}`} value={value} onChange={(e) => setValue(e.target.value)} maxLength={20} className="h-9 w-44"
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
+            <Button type="button" size="icon" disabled={busy} onClick={() => void save()} aria-label={t("cash.reminderPhoneSave")} title={t("cash.reminderPhoneSave")}><Check className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button type="button" size="icon" variant="outline" disabled={busy} onClick={() => setEditing(false)} aria-label={t("cash.reminderPhoneCancel")} title={t("cash.reminderPhoneCancel")}><X className="h-4 w-4" aria-hidden="true" /></Button>
+          </>
+        ) : (
+          <>
+            {shown && <span className="shrink-0">+{shown}</span>}
+            {!r.paid && (
+              <Button type="button" size="icon" variant="outline" className="shrink-0" onClick={() => { setValue(shown ? `+${shown}` : ""); setEditing(true); }} aria-label={`${t("cash.reminderEditPhone")} — ${r.name}`} title={t("cash.reminderEditPhone")}>
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
+          </>
+        )}
+        {children}
+      </div>
+      {others && (
+        <div className="mt-2 rounded-lg border border-primary/50 bg-primary/10 p-2 text-xs">
+          <p>{t("cash.reminderPhoneOthers").replace("{n}", String(others.list.length))}</p>
+          <p className="mt-1 text-muted-foreground">{others.list.map((x) => `${x.name} — ${brl(x.amount)}${x.dueDate ? ` (${formatDueDate(x.dueDate)})` : ""}`).join(" · ")}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={busy} onClick={() => void applyOthers()}>{t("cash.reminderPhoneOthersYes")}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setOthers(null)}>{t("cash.reminderPhoneOthersNo")}</Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -643,8 +723,7 @@ function Caisse() {
                     {r.cash && <span className="ml-2 rounded-full bg-success/20 px-2 py-0.5 text-xs font-semibold text-success">{t("cash.reminderCashBadge")}</span>}
                     {r.failed && <span className="ml-2 rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground">ÉCHEC</span>}
                   </p>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {r.phone && <span className="shrink-0">+{r.phone}</span>}
+                  <ReminderPhone r={r} reminders={reminders}>
                     {whatsappDigits(r.phone) && (
                       <Button asChild type="button" size="icon" variant="outline" className="shrink-0 text-primary">
                         <a href={`https://wa.me/${whatsappDigits(r.phone)}`} target="_blank" rel="noopener noreferrer" aria-label={`${t("cash.reminderOpenChat")} — ${r.name}`} title={t("cash.reminderOpenChat")}>
@@ -653,7 +732,7 @@ function Caisse() {
                       </Button>
                     )}
                     <p className="min-w-0 truncate">{r.dueDate ? `${t("cash.reminderDate")} : ${formatDueDate(r.dueDate)}` : ""}{r.note ? ` · ${r.note}` : ""}</p>
-                  </div>
+                  </ReminderPhone>
                   {r.fromOrder && !r.paid && <ReminderSecondDate key={`${r.id}-${r.dueDate}`} id={r.orderId ?? r.id} dueDate={r.dueDate} installment={r.installment ?? 2} />}
                 </div>
                 {canChargeReminder(r) && (

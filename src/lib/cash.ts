@@ -47,6 +47,14 @@ export type Reminder = {
   cash?: boolean;
 };
 
+/** Autres échéances ouvertes qui portent encore le même numéro que le rappel corrigé (pour proposer de les changer aussi). */
+export function remindersSharingPhone(reminders: Reminder[], edited: Reminder): Reminder[] {
+  const old = whatsappDigits(edited.phone);
+  if (!old) return [];
+  const sameSource = (x: Reminder) => x.id === edited.id || (edited.fromOrder && x.fromOrder && (x.orderId ?? x.id) === (edited.orderId ?? edited.id));
+  return reminders.filter((x) => !x.paid && !sameSource(x) && whatsappDigits(x.phone) === old);
+}
+
 export function canChargeReminder(r: Pick<Reminder, "paid" | "fromOrder" | "canCharge">): boolean {
   return !r.paid && (r.fromOrder ? r.canCharge !== false : Boolean(r.canCharge));
 }
