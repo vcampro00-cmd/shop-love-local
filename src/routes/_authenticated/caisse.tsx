@@ -360,7 +360,7 @@ function Caisse() {
   const staff = full.staff ?? [];
   const empTotals = employeeTotals(book.employees);
   const debts = purchaseDebts(full.purchases, full.repayments ?? []);
-  const num = (v: string) => Number(v.replace(",", "."));
+  const num = (v: string) => Number(v.replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."));
 
   async function submitEmployee(ev: React.FormEvent) {
     ev.preventDefault();
@@ -697,13 +697,13 @@ function Caisse() {
           {remMethod === "cash" && (
             <Input placeholder={t("cash.remPaid")} inputMode="decimal" value={remPaid} onChange={(e) => setRemPaid(e.target.value)} />
           )}
-          {remMethod === "cash" && num(remAmount) > num(remPaid) && (
+          {remMethod === "cash" && (
             <select aria-label={t("cash.remRestTimes")} value={remTimes} onChange={(e) => setRemTimes(Number(e.target.value))} className="h-9 rounded-md border bg-background px-2 text-sm">
               <option value={0}>{t("cash.remRestNone")}</option>
               {[1, 2, 3].map((n) => <option key={n} value={n}>{t("cash.remRestTimes")} : {n}×</option>)}
             </select>
           )}
-          {remMethod === "cash" && num(remAmount) > num(remPaid) && Array.from({ length: remTimes }, (_, i) => (
+          {remMethod === "cash" && Array.from({ length: remTimes }, (_, i) => (
             <label key={i} className="flex flex-col gap-1 text-xs text-muted-foreground">
               {t("cash.remDueN").replaceAll("{n}", String(i + 1))}
               <Input type="date" value={cashDates[i] ?? ""} onChange={(e) => setCashDates((d) => { const n = [...d]; n[i] = e.target.value; return n; })} />

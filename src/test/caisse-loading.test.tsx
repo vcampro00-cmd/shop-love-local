@@ -147,6 +147,29 @@ describe("Caisse loading", () => {
     view.unmount();
     queryClient.clear();
   });
+  it("offers cash instalments before the amount is typed and accepts amounts written with spaces and €", async () => {
+    vi.mocked(getCashBook).mockResolvedValueOnce({ entries: [], expenses: [], purchases: [], employees: [] });
+    vi.mocked(addReminder).mockResolvedValueOnce({ ok: true, whatsapp: null, id: "00000000-0000-4000-8000-000000000002", payments: [] });
+    vi.mocked(sendCashConfirmationFn).mockResolvedValueOnce({ sent: true });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const Caisse = Route.options.component;
+    if (!Caisse) throw new Error("Caisse component is missing");
+    const view = render(<QueryClientProvider client={queryClient}><Caisse /></QueryClientProvider>);
+    await waitFor(() => expect(view.queryAllByPlaceholderText("cash.reminderName").length).toBeGreaterThan(0));
+    fireEvent.change(view.getByRole("combobox", { name: "cash.remMethodCard" }), { target: { value: "cash" } });
+    const times = view.getByRole("combobox", { name: "cash.remRestTimes" });
+    fireEvent.change(times, { target: { value: "3" } });
+    const nameField = view.getAllByPlaceholderText("cash.reminderName")[0]!;
+    fireEvent.change(nameField, { target: { value: "ERICK" } });
+    fireEvent.change(view.getAllByPlaceholderText("cash.reminderPhone")[0]!, { target: { value: "33612345678" } });
+    const form = nameField.closest("form")!;
+    fireEvent.change(form.querySelector('input[placeholder="cash.amountPlaceholder"]')!, { target: { value: "1 200 €" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(addReminder).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ amount: 1200, cash: true, installments: 3, saleTotal: 1200 }) })));
+    view.unmount();
+    queryClient.clear();
+  });
+
   it("does not crash when the owner's cash book finishes loading", async () => {
     const errors: Error[] = [];
     class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
